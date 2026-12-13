@@ -10,7 +10,8 @@ const MAX_PLAYERS = 8;
 const EMOTES = ["🔥", "👏", "😂", "😱", "GG", "Lucky!", "Too easy", "Nooo!"];
 export { EMOTES };
 
-const isLocal = () => typeof location !== "undefined" && /[?&]localnet\b/.test(location.search);
+// ?localnet links browser tabs for testing (dev / test builds only)
+const isLocal = () => import.meta.env.MODE !== "production" && typeof location !== "undefined" && /[?&]localnet\b/.test(location.search);
 
 // one key per browser tab (survives a reload, so a player who refreshes gets their score back)
 const keyOf = () => {
@@ -73,7 +74,7 @@ export const online = {
     if (net && state.status !== "error") return;
     set({ status: "connecting", error: null });
     try {
-      if (isLocal()) {
+      if (import.meta.env.MODE !== "production" && isLocal()) {
         const { LocalNetwork } = await import("./netlocal");
         net = new LocalNetwork();
       } else {
@@ -376,4 +377,5 @@ function wire(n) {
   });
 }
 
-if (typeof window !== "undefined" && /[?&]debug\b/.test(window.location.search)) window.__online = online;
+// test hook: only in dev / test builds, never in the production build
+if (import.meta.env.MODE !== "production" && typeof window !== "undefined" && /[?&]debug\b/.test(window.location.search)) window.__online = online;

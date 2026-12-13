@@ -6,7 +6,7 @@ import { DIFFICULTY } from "../game/engine";
 import { store } from "../game/storage";
 import { sfx } from "../game/audio";
 import { useStore } from "../useStore";
-import { StadiumBackdrop, TeamBadge, MatchOptions, SetupShell, TeamTabs, TeamCard } from "./Screens";
+import { TeamBadge, MatchOptions, SetupShell, TeamTabs, TeamCard } from "./Screens";
 
 const click = (fn) => () => {
   sfx.click();
@@ -70,8 +70,7 @@ export function TourHub({ go, onPlay, onNew }) {
   const reached = t.stage === "out" ? Math.max(0, Math.min(2, t.played.length - 3)) : stageIdx;
 
   return (
-    <div className="screen select">
-      <StadiumBackdrop />
+    <div className="screen cm comic">
       <header className="screen-head">
         <button className="btn-icon" aria-label="Back" onClick={click(() => go("menu"))}>
           <Icon name="back" />

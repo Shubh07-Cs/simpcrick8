@@ -255,6 +255,7 @@ export function PartySetup({ go, onStart }) {
 
 export function PartyHub({ go, onPlay, onNew }) {
   const { party } = useStore();
+  const [sureEnd, setSureEnd] = useState(false);
   if (!party) return null;
   const idx = nextFixture(party);
   const next = idx >= 0 ? party.fixtures[idx] : null;
@@ -379,11 +380,12 @@ export function PartyHub({ go, onPlay, onNew }) {
               <button
                 className="ch-link center"
                 onClick={click(() => {
+                  if (!sureEnd) return setSureEnd(true); // ask once: this throws away the results
                   store.setParty(null);
                   go("partySetup");
                 })}
               >
-                End this party &amp; start over
+                {sureEnd ? "Tap again to end the party (results are lost)" : "End this party & start over"}
               </button>
             </>
           )}

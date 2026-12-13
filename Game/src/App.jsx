@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { poki } from "./game/poki";
 import { Loading, Menu, TeamSelect, DuelSetup, Stats } from "./screens/Screens";
 import MatchScreen from "./screens/MatchScreen";
 import { TourSetup, TourHub } from "./screens/Tournament";
@@ -19,7 +20,20 @@ export default function App() {
   const [match, setMatch] = useState(null);
 
   const go = useCallback((s) => setScreen(s), []);
-  const loaded = useCallback(() => setScreen("menu"), []);
+  const loaded = useCallback(() => {
+    poki.loadingFinished();
+    setScreen("menu");
+  }, []);
+  const [adOn, setAdOn] = useState(false);
+  useEffect(() => poki.onAd(setAdOn), []);
+
+  // Poki: a natural break before each match (Poki decides if an ad really shows).
+  // Never before a live online race (others are waiting) or the tutorial.
+  const startMatch = (cfg) => {
+    setMatch(cfg);
+    if (cfg.mode === "race" || cfg.mode === "tutorial") setScreen("match");
+    else poki.commercialBreak().then(() => setScreen("match"));
+  };
 
   const startQuick = () => {
     const { team, opp: oppId, overs, difficulty } = store.get().settings;
@@ -27,7 +41,7 @@ export default function App() {
     let opp = teamById(oppId);
     if (opp.id === me.id) opp = CLUBS.find((t) => t.id !== me.id);
     const rules = matchRules(difficulty, overs);
-    setMatch({
+    startMatch({
       key: Date.now(),
       mode: "quick",
       difficulty,
@@ -44,12 +58,11 @@ export default function App() {
         },
       ],
     });
-    setScreen("match");
   };
 
   const startDuel = (names) => {
     const { difficulty, overs } = store.get().settings;
-    setMatch({
+    startMatch({
       key: Date.now(),
       mode: "duel",
       difficulty,
@@ -62,7 +75,6 @@ export default function App() {
         bowlerColors: DUEL_COLORS[1 - i],
       })),
     });
-    setScreen("match");
   };
 
   const newTournament = () => {
@@ -77,7 +89,7 @@ export default function App() {
     if (!next) return;
     const me = teamById(t.team);
     const opp = teamById(next.opp);
-    setMatch({
+    startMatch({
       key: Date.now(),
       mode: "tour",
       stage: next.stage,
@@ -96,7 +108,6 @@ export default function App() {
         },
       ],
     });
-    setScreen("match");
   };
 
   const finishTour = (won, margin) => {
@@ -118,7 +129,7 @@ export default function App() {
     const me = teamById(team);
     let opp = teamById(oppId);
     if (opp.id === me.id) opp = CLUBS.find((t) => t.id !== me.id);
-    setMatch({
+    startMatch({
       key: Date.now(),
       mode: "endless",
       difficulty,
@@ -128,7 +139,6 @@ export default function App() {
       opponentId: opp.id,
       innings: [myInnings(me, opp)],
     });
-    setScreen("match");
   };
 
   const startDaily = () => {
@@ -136,7 +146,7 @@ export default function App() {
     const me = teamById(store.get().settings.team);
     let opp = teamById(dc.oppId);
     if (opp.id === me.id) opp = CLUBS.find((t) => t.id !== me.id);
-    setMatch({
+    startMatch({
       key: Date.now(),
       mode: "daily",
       difficulty: dc.difficulty,
@@ -147,7 +157,6 @@ export default function App() {
       opponentId: opp.id,
       innings: [myInnings(me, opp, dc.target)],
     });
-    setScreen("match");
   };
 
   // ---- challenge codes (different devices, no server) ----
@@ -156,7 +165,7 @@ export default function App() {
     let opp = teamById(c.opp);
     if (opp.id === me.id) opp = CLUBS.find((t) => t.id !== me.id);
     const rules = matchRules(c.difficulty, c.overs);
-    setMatch({
+    startMatch({
       key: Date.now(),
       mode,
       difficulty: c.difficulty,
@@ -168,7 +177,6 @@ export default function App() {
       opponentId: opp.id,
       innings: [myInnings(me, opp, mode === "chAcc" ? c.runs + 1 : null)],
     });
-    setScreen("match");
   };
   const startChallengeSet = () => {
     const { team, opp, overs, difficulty } = store.get().settings;
@@ -190,7 +198,7 @@ export default function App() {
     const f = p.fixtures[idx];
     const [A, B] = [p.players[f.a], p.players[f.b]];
     const [ta, tb] = [teamById(A.team), teamById(B.team)];
-    setMatch({
+    startMatch({
       key: Date.now(),
       mode: "party",
       partyIdx: idx,
@@ -205,7 +213,6 @@ export default function App() {
         { name: B.name, badge: badgeOf(tb), colors: { primary: tb.primary, secondary: tb.secondary }, bowlerColors: { primary: ta.primary, secondary: ta.secondary } },
       ],
     });
-    setScreen("match");
   };
   const finishParty = (_won, _margin, res) => {
     const p = store.get().party;
@@ -218,7 +225,7 @@ export default function App() {
     online.markStarted(room.round);
     const me = teamById(online.get().me.team);
     const opp = CLUBS.find((t) => t.id !== me.id && t.id === "kings") ?? CLUBS.find((t) => t.id !== me.id);
-    setMatch({
+    startMatch({
       key: Date.now(),
       mode: "race",
       difficulty: room.difficulty,
@@ -229,13 +236,12 @@ export default function App() {
       opponentId: "kings", // same bowling attack for everyone
       innings: [myInnings(me, opp)],
     });
-    setScreen("match");
   };
 
   const startTutorial = () => {
     const me = teamById(store.get().settings.team);
     const opp = CLUBS.find((t) => t.id !== me.id);
-    setMatch({
+    startMatch({
       key: Date.now(),
       mode: "tutorial",
       difficulty: "easy",
@@ -244,7 +250,6 @@ export default function App() {
       opponentName: opp.name,
       innings: [myInnings(me, opp)],
     });
-    setScreen("match");
   };
 
   const restart = () => {
@@ -262,6 +267,7 @@ export default function App() {
 
   return (
     <div className="app">
+      {adOn && <div className="ad-block" aria-hidden="true" />}
       {screen === "loading" && <Loading onDone={loaded} />}
       {screen === "menu" && <Menu go={go} onEndless={startEndless} onDaily={startDaily} onTutorial={startTutorial} />}
       {screen === "shop" && <Shop go={go} />}

@@ -4,6 +4,15 @@ import { store } from "./storage";
 let ctx = null;
 let master = null;
 let noiseBuf = null;
+let adMuted = false; // true while a Poki ad is playing
+
+/** Silence everything during ads (Poki rule), then bring it back. */
+export function setAdMute(m) {
+  adMuted = m;
+  if (!ctx) return;
+  if (m) ctx.suspend?.();
+  else ctx.resume?.();
+}
 
 function ensure() {
   if (!ctx) {
@@ -17,11 +26,11 @@ function ensure() {
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  if (ctx.state === "suspended") ctx.resume();
+  if (ctx.state === "suspended" && !adMuted) ctx.resume();
   return ctx;
 }
 
-const on = () => store.get().settings.sound && ensure();
+const on = () => !adMuted && store.get().settings.sound && ensure();
 
 function noise({ dur = 0.3, freq = 1000, q = 1, type = "bandpass", gain = 0.5, attack = 0.005, delay = 0 }) {
   const t = ctx.currentTime + delay;

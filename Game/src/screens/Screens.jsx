@@ -6,34 +6,13 @@ import { store } from "../game/storage";
 import { sfx } from "../game/audio";
 import { useStore } from "../useStore";
 import { todayKey, levelInfo } from "../game/progression";
+import { canBuySomething } from "../game/shop";
 
 const click = (fn) => () => {
   sfx.click();
   fn?.();
 };
 
-export function StadiumBackdrop() {
-  return (
-    <div className="backdrop" aria-hidden="true">
-      <svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
-        <rect width="390" height="844" fill="#0B0F3A" />
-        <ellipse cx="195" cy="140" rx="220" ry="120" fill="#2A2FC9" opacity="0.6" />
-        <circle cx="60" cy="110" r="24" fill="#FFE066" opacity="0.45" />
-        <circle cx="330" cy="110" r="24" fill="#FFE066" opacity="0.45" />
-        <rect y="340" width="390" height="220" fill="#171B45" />
-        <g opacity="0.85">
-          {[24, 64, 108, 152, 196, 240, 284, 328, 368].map((x, i) => (
-            <circle key={x} cx={x} cy={i % 2 ? 382 : 390} r={i % 2 ? 16 : 14} fill={["#FFB52E", "#3ED6B5", "#E8364F", "#FFFFFF", "#FFE066"][i % 5]} />
-          ))}
-          {[44, 90, 136, 182, 228, 274, 320, 362].map((x, i) => (
-            <circle key={x} cx={x} cy={i % 2 ? 428 : 434} r={15} fill={["#E8364F", "#FFB52E", "#3ED6B5", "#FFFFFF"][i % 4]} />
-          ))}
-        </g>
-        <rect y="540" width="390" height="304" fill="#3FAE4A" opacity="0.55" />
-      </svg>
-    </div>
-  );
-}
 
 const TIPS = [
   "Tap when the ring turns green",
@@ -51,11 +30,13 @@ export function Loading({ onDone }) {
     let alive = true;
     const start = performance.now();
     const bump = (v) => alive && setP((x) => Math.max(x, v));
-    const icon = new Promise((res) => {
-      const img = new Image();
-      img.onload = img.onerror = res;
-      img.src = "./icon-320.webp";
-    }).then(() => bump(45));
+    const loadImg = (src) =>
+      new Promise((res) => {
+        const img = new Image();
+        img.onload = img.onerror = res;
+        img.src = src;
+      });
+    const icon = Promise.all([loadImg("./icon-320.webp"), loadImg(window.devicePixelRatio > 1 ? "./logo-720.webp" : "./logo-360.webp")]).then(() => bump(45));
     const fonts = (document.fonts?.load
       ? Promise.all([document.fonts.load('400 32px "Bangers"'), document.fonts.load('800 16px "Nunito"')])
       : Promise.resolve()
@@ -81,9 +62,9 @@ export function Loading({ onDone }) {
   return (
     <div className="screen cm boot-screen">
       <div className="boot-inner">
-        <img src="./icon-320.webp" alt="" className="boot-icon" width="160" height="160" />
+        <img src="./icon-320.webp" alt="" className="boot-icon" width="120" height="120" />
         <h1 className="boot-title">
-          Simp<span>Crick8</span>
+          <img src="./logo-360.webp" srcSet="./logo-360.webp 1x, ./logo-720.webp 2x" alt="SimpCrick8" width="360" height="204" />
         </h1>
         <div className="boot-bar" role="progressbar" aria-valuenow={Math.round(p)} aria-label="Loading">
           <i style={{ width: `${p}%` }} />
@@ -107,10 +88,18 @@ export function Menu({ go, onEndless, onDaily, onTutorial }) {
     <div className="screen cm">
       <header className="cm-head">
         <div className="cm-brand">
-          <img className="cm-logo" src="./icon-192.png" alt="" width="56" height="56" />
-          <h1>
-            Simp<span>Crick8</span>
+          <h1 className="cm-wordmark">
+            <img src="./logo-360.webp" srcSet="./logo-360.webp 1x, ./logo-720.webp 2x" alt="SimpCrick8" width="360" height="204" />
           </h1>
+        </div>
+        <div className="cm-road" aria-label={`Level ${lv.level}: ${lv.need - lv.into} XP to level ${lv.level + 1}`}>
+          <div>
+            <b>Road to Lv {lv.level + 1}</b>
+            <small>{lv.need - lv.into} XP to go</small>
+          </div>
+          <span className="cm-road-bar">
+            <i style={{ width: `${(lv.into / lv.need) * 100}%` }} />
+          </span>
         </div>
         <div className="cm-chips">
           <span className="cm-chip">
@@ -233,10 +222,11 @@ export function Menu({ go, onEndless, onDaily, onTutorial }) {
       <nav className="cm-nav">
         <button className="cm-nav-btn on" onClick={click(() => go("shop"))}>
           <Icon name="star" size={20} /> Shop
+          {canBuySomething(profile) && <span className="nav-dot" aria-label="Something new to buy" />}
         </button>
         <button className="cm-nav-btn" onClick={click(() => go("missions"))}>
           <Icon name="check" size={20} className="c-mint" /> Missions
-          {missionsReady > 0 && <span className="dot-badge">{missionsReady}</span>}
+          {missionsReady > 0 && <span className="nav-dot small" aria-label={`${missionsReady} missions in progress`} />}
         </button>
         <button className="cm-nav-btn" onClick={click(onTutorial)}>
           <span className="cm-q">?</span> Help
@@ -495,8 +485,7 @@ export function Stats({ go }) {
     ["Best perfect streak", stats.bestStreak, "check"],
   ];
   return (
-    <div className="screen stats">
-      <StadiumBackdrop />
+    <div className="screen cm comic">
       <header className="screen-head">
         <button className="btn-icon" aria-label="Back" onClick={click(() => go("menu"))}>
           <Icon name="back" />

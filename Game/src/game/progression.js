@@ -5,8 +5,8 @@ import { ALL_TEAMS } from "./teams";
 export const defaultProfile = () => ({
   coins: 0,
   xp: 0,
-  owned: { bats: ["classic"], trails: ["classic"], themes: ["night"] },
-  equipped: { bat: "classic", trail: "classic", theme: "night" },
+  owned: { bats: ["classic"], balls: ["red"], trails: ["classic"], fx: ["confetti"], kits: ["team"], themes: ["night"] },
+  equipped: { bat: "classic", ball: "red", trail: "classic", fx: "confetti", kit: "team", theme: "night" },
   missions: [],
   daily: { lastWin: null, streak: 0 },
   endlessBest: 0,
