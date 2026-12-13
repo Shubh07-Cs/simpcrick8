@@ -17,6 +17,7 @@ const defaults = () => ({
   },
   history: [],
   tournament: null,
+  party: null,
   profile: { ...defaultProfile(), missions: fillMissions([]) },
 });
 
@@ -31,6 +32,7 @@ function read() {
       stats: { ...d.stats, ...data.stats },
       history: Array.isArray(data.history) ? data.history : [],
       tournament: data.tournament ?? null,
+      party: data.party ?? null,
       profile: {
         ...d.profile,
         ...data.profile,
@@ -110,6 +112,10 @@ export const store = {
   equip(slot, id) {
     const p = cache.profile;
     cache = { ...cache, profile: { ...p, equipped: { ...p.equipped, [slot]: id } } };
+    write();
+  },
+  setParty(p) {
+    cache = { ...cache, party: p };
     write();
   },
   setTournament(t) {
