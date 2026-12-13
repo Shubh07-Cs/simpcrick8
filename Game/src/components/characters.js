@@ -292,19 +292,20 @@ export function drawBowler(g, cx, s, colors, depthScale) {
   if (s.phase === "runup") k = clamp((t - s.t0) / runup);
   else if (s.phase === "flight" || s.phase === "shot" || s.phase === "after") ft = t - s.release;
 
-  // where the bowler is
+  // where the bowler is (stands where the ball is released, so a different angle is visible)
+  const relX = (d?.startX ?? 18) + 5;
   let y;
   let x;
   if (s.phase === "runup") {
     y = lerp(spin ? 318 : 290, 336, easeOut(Math.min(1, k / 0.85)));
-    x = cx + lerp(spin ? 30 : 42, 23, k);
+    x = cx + lerp(relX + (spin ? 12 : 24), relX, k);
   } else if (ft >= 0) {
     const f = clamp(ft / 600);
     y = 336 + easeOut(f) * 10;
-    x = cx + 23 - easeOut(f) * 8;
+    x = cx + relX - easeOut(f) * 8;
   } else {
     y = 336;
-    x = cx + 23;
+    x = cx + relX;
   }
 
   // body motion

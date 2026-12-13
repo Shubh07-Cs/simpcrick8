@@ -349,7 +349,7 @@ const PitchView = forwardRef(function PitchView(
       if (d.superBall) s.label = { text: "SUPER BALL!", at: s.clock };
       else if (p.hints) {
         const disguised = d.type === "googly" && p.difficulty === "hard";
-        s.label = { text: disguised ? "Leg-break?" : d.name, at: s.clock };
+        s.label = { text: disguised ? "Leg-break?" : d.name, sub: d.speedLabel, at: s.clock };
       }
       p.onRelease?.(d);
     }
@@ -635,6 +635,17 @@ function draw(g, view, s, p) {
     g.fillStyle = s.label.text === "SUPER BALL!" ? "#0B0F3A" : "#FFFFFF";
     g.textBaseline = "middle";
     g.fillText(s.label.text, lx + 11, 314);
+    // ball speed tag under the delivery name
+    if (s.label.sub) {
+      g.font = "900 12px Nunito, sans-serif";
+      const sw = g.measureText(s.label.sub).width + 18;
+      const sx2 = cx - 30 - sw;
+      rr(g, sx2, 332, sw, 22, 11);
+      g.fillStyle = "#FFE066";
+      g.fill();
+      g.fillStyle = "#0B0F3A";
+      g.fillText(s.label.sub, sx2 + 9, 343);
+    }
     g.globalAlpha = 1;
   }
   g.restore();
@@ -1205,9 +1216,11 @@ function drawTimingRing(g, cx, s, t, difficulty) {
   const d = s.delivery;
   if (s.phase !== "flight" || s.tapped) return;
   const remaining = s.release + d.travel - t;
-  if (remaining > RING_LEAD_MS || remaining < -120) return;
+  // faster balls give less warning, so the ring also needs reading
+  const lead = Math.min(RING_LEAD_MS, d.travel * 0.55);
+  if (remaining > lead || remaining < -120) return;
   const w = DIFFICULTY[difficulty].windows;
-  const k = Math.max(0, remaining / RING_LEAD_MS);
+  const k = Math.max(0, remaining / lead);
   const scale = 1 + 1.7 * k;
   const inGreat = Math.abs(remaining) <= w.great;
   const inPerfect = Math.abs(remaining) <= w.perfect;
