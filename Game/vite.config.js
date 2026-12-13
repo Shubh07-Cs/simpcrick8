@@ -1,7 +1,8 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// https://vite.dev/config/
+// base './' so the build works from any folder (needed for Poki and other game portals)
 export default defineConfig({
   plugins: [react()],
+  base: './',
 })
