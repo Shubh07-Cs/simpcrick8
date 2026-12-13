@@ -1,9 +1,10 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import Icon from "../components/Icon";
 import { CLUBS, teamById, badgeOf } from "../game/teams";
 import { DIFFICULTY, OVER_OPTIONS, matchRules } from "../game/engine";
 import { sfx } from "../game/audio";
 import { online, standings, EMOTES } from "../game/online";
+import { useOnline } from "../useOnline";
 import { tidyName, randomName } from "../game/names";
 
 const click = (fn) => () => {
@@ -11,7 +12,6 @@ const click = (fn) => () => {
   fn?.();
 };
 
-export const useOnline = () => useSyncExternalStore(online.subscribe, online.get);
 
 function Badge({ team, size = 40 }) {
   const t = teamById(team);

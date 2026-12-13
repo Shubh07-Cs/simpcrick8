@@ -3,8 +3,9 @@ import PitchView from "../components/PitchView";
 import Icon from "../components/Icon";
 import { encodeChallenge } from "../game/friends";
 import { online } from "../game/online";
+import { poki } from "../game/poki";
 import { RaceBoard } from "./Online";
-import { createDelivery, calloutFor, commentary, seededRng, ZONES, randomField, captainField, attackFor, bowlerForOver } from "../game/engine";
+import { DIFFICULTY, createDelivery, calloutFor, commentary, seededRng, ZONES, randomField, captainField, attackFor, bowlerForOver } from "../game/engine";
 import { levelInfo } from "../game/progression";
 import { sfx, music } from "../game/audio";
 import { store } from "../game/storage";
@@ -70,6 +71,17 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
 
   const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
   const race = config.mode === "race";
+  // extra wicket from a rewarded ad (single-player modes, once per match)
+  const [extraW, setExtraW] = useState(0);
+  const extraRef = useRef(0);
+  const maxW = config.wickets + extraW;
+  const canRevive = ["quick", "tour", "endless"].includes(config.mode) && poki.hasAds();
+  // Poki: tell the SDK when real gameplay is happening
+  useEffect(() => {
+    if (status === "playing" && !paused) poki.gameplayStart();
+    else poki.gameplayStop();
+  }, [status, paused]);
+  useEffect(() => () => poki.gameplayStop(), []);
   // online race: tell the room my score after every ball
   useEffect(() => {
     if (race && status === "playing") online.sendScore(sides[0], false);
@@ -114,7 +126,7 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
     const d = createDelivery(config.difficulty, { bowler, mix: style.mix, superBall: L.superNext, rng: ballRng, speed: speed * style.speedMult });
     d.field = fieldRef.current;
     pitch.current?.bowl(d);
-  }, [config.difficulty, config.balls, endless, tutorial]);
+  }, [config.difficulty, config.balls, config.seed, endless, tutorial]);
 
   // first ball
   useEffect(() => {
@@ -129,6 +141,21 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
     else music.stop();
     return () => music.stop();
   }, [musicOn, status, paused]);
+
+  // Space, P or Esc pause / resume (only while batting, not on result or break screens)
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!["Space", "KeyP", "Escape"].includes(e.code) || e.repeat) return;
+      if (e.target instanceof HTMLInputElement) return;
+      const st = live.current.status;
+      if (st !== "playing") return;
+      e.preventDefault();
+      sfx.click();
+      setPaused((p) => !p);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // auto-pause when tab hidden
   useEffect(() => {
@@ -170,7 +197,7 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
     // spread the screen updates over a few frames so the hit itself stays smooth
     setCallout((p) => ({ ...c, id: p.id + 1 }));
     later(() => {
-      if (judged) setTiming({ id: Date.now(), diff: judged.diff, grade: judged.grade });
+      if (judged) setTiming({ id: Date.now(), diff: judged.diff / (judged.mult ?? 1), grade: judged.grade, why: timingWhy(res, judged) });
       setLine(commentary(res.kind, d));
     }, 140);
 
@@ -215,7 +242,12 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
     const L = live.current;
     const s = L.sides[L.inn];
     const chased = L.target != null && (!twoPlayer || L.inn === 1) && s.runs >= L.target;
-    const closed = s.wkts >= config.wickets || (!endless && s.balls >= config.balls);
+    const allOut = s.wkts >= config.wickets + extraRef.current;
+    const closed = allOut || (!endless && s.balls >= config.balls);
+    if (!chased && allOut && canRevive && extraRef.current === 0 && (endless || s.balls < config.balls)) {
+      setStatus("revive"); // offer one more wicket for a short ad
+      return;
+    }
     if (!chased && !closed) {
       later(bowlNext, 650);
       return;
@@ -462,7 +494,7 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
             <div className="card target">
               <Icon name="star" size={18} className="amber" />
               <span>
-                Best {Math.max(profile.endlessBest, 0)} · Speed Lv {Math.floor(side.balls / 6) + 1} · {config.wickets - side.wkts} wkts left
+                Best {Math.max(profile.endlessBest, 0)} · Speed Lv {Math.floor(side.balls / 6) + 1} · {maxW - side.wkts} wkts left
               </span>
             </div>
           </div>
@@ -478,7 +510,7 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
             <div className="card target">
               <Icon name="flag" size={18} className="amber" />
               <span>
-                {race ? "Race" : config.mode === "chSet" ? "Set your score" : "Setting a target"} · {ballsLeft} balls left · {config.wickets - side.wkts} wkts
+                {race ? "Race" : config.mode === "chSet" ? "Set your score" : "Setting a target"} · {ballsLeft} balls left · {maxW - side.wkts} wkts
               </span>
             </div>
           </div>
@@ -502,7 +534,7 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
       </section>
 
       <footer className="hud-bottom">
-        {timing && <TimingMeter key={timing.id} diff={timing.diff} grade={timing.grade} windows={config.windows} />}
+        {timing && <TimingMeter key={timing.id} diff={timing.diff} grade={timing.grade} why={timing.why} difficulty={config.difficulty} />}
         <p className="commentary">{line}</p>
         {!tutorial && !(tutorial ? step === 0 : config.difficulty === "easy") && side.balls < 1 && inn === 0 && <p className="controls-hint">{CONTROLS_HINT}</p>}
         {!(tutorial ? step === 0 : config.difficulty === "easy") && (
@@ -511,7 +543,7 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
           </button>
         )}
         {(tutorial ? step === 0 : config.difficulty === "easy") ? (
-          <div className="easy-bar">⚡ EASY: just tap when the ring turns green — we pick the shot</div>
+          <div className="easy-bar">⚡ EASY: {IS_TOUCH ? "just tap" : "press ↑ (or tap)"} when the ring turns green — we pick the shot</div>
         ) : (
         <div className="aim-bar" aria-label="Aim zones">
           {ZONES.map((z) => {
@@ -526,6 +558,35 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
         </div>
         )}
       </footer>
+
+      {status === "revive" && (
+        <div className="overlay">
+          <div className="modal">
+            <h2 className="modal-title">All out?</h2>
+            <p className="modal-sub">Watch a short ad to get <b>one more wicket</b> and keep batting.</p>
+            <button
+              className="btn btn-amber wide"
+              onClick={async () => {
+                sfx.click();
+                const ok = await poki.rewardedBreak();
+                const L = live.current;
+                if (ok) {
+                  extraRef.current = 1;
+                  setExtraW(1);
+                  setCallout((p) => ({ id: p.id + 1, title: "EXTRA WICKET!", tone: "gold", big: false, sub: "Back in, keep going" }));
+                  setStatus("playing");
+                  later(bowlNext, 900);
+                } else finish(L.sides, L.target);
+              }}
+            >
+              <Icon name="tv" /> Watch ad · +1 wicket
+            </button>
+            <button className="btn btn-dark wide" onClick={() => (sfx.click(), finish(live.current.sides, live.current.target))}>
+              No thanks
+            </button>
+          </div>
+        </div>
+      )}
 
       {status === "break" && (
         <div className="overlay">
@@ -596,7 +657,7 @@ const TUTORIAL = [
   {
     title: "TIMING",
     touch: "Tap anywhere when the ring turns green.",
-    keys: "Press Space when the ring turns green.",
+    keys: "Press ↑ (or W) when the ring turns green.",
     pass: contact,
     fail: (r, d, j) => (j ? (j.early ? "A bit early — wait for green." : "A bit late — tap as it turns green.") : "Tap when the ring is green!"),
   },
@@ -626,7 +687,7 @@ const TUTORIAL = [
 const CONTROLS_HINT =
   IS_TOUCH
     ? "Tap side = direction · Swipe ↑ or LOFT = six shot · Swipe ↓ = defend"
-    : "← ↑ → = direction · Shift or L = loft · ↓ = defend";
+    : "← ↑ → (or A W D) = direction · Shift or L = loft · ↓ = defend · Space = pause";
 
 function targetText(need, ballsLeft, status) {
   if (need === 0) return "Target reached!";
@@ -743,18 +804,53 @@ function BrokenStumps() {
   );
 }
 
-function TimingMeter({ diff, grade }) {
-  // -200ms (early) .. +200ms (late)
-  const pos = Math.max(-1, Math.min(1, diff / 200));
-  const ms = Math.round(Math.abs(diff));
-  const label = grade === "perfect" ? "PERFECT" : `${ms} ms ${diff < 0 ? "early" : "late"}`;
+// what the player reads after each shot: words, not milliseconds
+const TIMING_WORDS = {
+  perfect: () => "PERFECT",
+  great: (early) => (early ? "GREAT · EARLY" : "GREAT · LATE"),
+  good: (early) => (early ? "EARLY" : "LATE"),
+  edge: (early) => (early ? "TOO EARLY" : "TOO LATE"),
+  miss: (early) => (early ? "WAY TOO EARLY" : "WAY TOO LATE"),
+};
+
+/**
+ * Horizontal timing bar just above the batter: left = early, right = late.
+ * Coloured blocks are this difficulty's real timing windows; a pointer drops on where you hit.
+ */
+/** A 2–3 word reason when the result doesn't match the timing (null when it does). */
+function timingWhy(res, judged) {
+  const good = judged.grade === "perfect" || judged.grade === "great";
+  const k = res.kind;
+  // the real cause first (fielders), so it always agrees with the big pop-up
+  if (good && res.cutOff) return "Fielder there";
+  if (good && k === "stopped") return "Close fielder";
+  if (res.wrongLine || (good && res.match === false && !["six", "four"].includes(k))) return "Wrong direction";
+  if (good && k === "deepCaught") return "Caught in the deep";
+  if (good && k === "topEdge") return "Top edge";
+  if (good && k === "bowled" && res.dugOut) return "Yorker!";
+  if (judged.grade === "great" && k === "six") return "Lucky!";
+  if (judged.grade === "good" && (k === "four" || k === "six")) return "Lucky!";
+  return null;
+}
+
+function TimingMeter({ diff, grade, why, difficulty }) {
+  const w = DIFFICULTY[difficulty]?.windows ?? DIFFICULTY.medium.windows;
+  const span = w.edge * 1.3; // half the bar
+  const pct = (ms) => 50 + (Math.max(-span, Math.min(span, ms)) / span) * 50;
+  // [from, to, colour] blocks, from the far-early end to the far-late end
+  const edges = [-span, -w.edge, -w.good, -w.great, -w.perfect, w.perfect, w.great, w.good, w.edge, span];
+  const cols = ["#d8202f", "#ff4d5d", "#ff9a2e", "#ffd23c", "#2fbf71", "#ffd23c", "#ff9a2e", "#ff4d5d", "#d8202f"];
+  const at = pct(diff);
   return (
-    <div className={`timing ${grade}`}>
-      <div className="timing-bar">
-        <i className="timing-sweet" />
-        <i className="timing-mark" style={{ left: `${50 + pos * 50}%` }} />
+    <div className={`htiming ${grade}`} aria-live="polite">
+      <div className="htiming-bar">
+        {cols.map((c, i) => (
+          <i key={i} style={{ left: `${pct(edges[i])}%`, width: `${pct(edges[i + 1]) - pct(edges[i])}%`, background: c }} />
+        ))}
+        <span className="htiming-pointer" style={{ left: `${at}%` }} />
       </div>
-      <span>{label}</span>
+      <b className="htiming-word">{TIMING_WORDS[grade]?.(diff < 0) ?? ""}</b>
+      {why && <small className="htiming-why">{why}</small>}
     </div>
   );
 }

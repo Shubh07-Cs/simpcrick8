@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { judge, resolveShot, timingMultiplier, ballLineAt, lengthOf, autoShot, DIFFICULTY } from "../game/engine";
-import { THEMES, BATS, TRAILS, byId } from "../game/shop";
+import { THEMES, BATS, TRAILS, BALLS, KITS, byId } from "../game/shop";
+import { burst, celebrate, drawFx, drawParticles, drawBallBody, drawTrailDots } from "./fx";
 import { sfx } from "../game/audio";
 import { drawBatter, drawBowler } from "./characters";
 
@@ -21,7 +22,6 @@ const groundY = (u) => RELEASE_Y + (ZONE_Y - RELEASE_Y) * Math.pow(Math.max(0, u
 const depthScale = (y) => 0.35 + 0.65 * clamp((y - FAR_Y) / (744 - FAR_Y), 0, 1.3);
 
 const CROWD_COLORS = ["#FFB52E", "#3ED6B5", "#E8364F", "#FFFFFF", "#FFE066", "#2A2FC9"];
-const CONFETTI = ["#FFB52E", "#3ED6B5", "#E8364F", "#FFE066", "#FFFFFF", "#7C3AED"];
 const LENGTH_COLOR = { yorker: "#B794FF", full: "#3ED6B5", good: "#FFB52E", short: "#E8364F" };
 const LENGTH_TEXT = { yorker: "YORKER", full: "FULL", good: "GOOD", short: "SHORT" };
 
@@ -243,10 +243,11 @@ const PitchView = forwardRef(function PitchView(
 
   // test hook (only with ?debug in the URL)
   useEffect(() => {
-    if (window.location.search.includes("debug")) window.__sc8 = S.current;
+    // test hook: only in dev / test builds, never in the production build
+    if (import.meta.env.MODE !== "production" && window.location.search.includes("debug")) window.__sc8 = S.current;
   }, []);
 
-  // keyboard: arrows/A/D/W/Space aim, hold Shift to loft, Down/S to defend
+  // keyboard: arrows or A / W / D aim, hold Shift to loft, Down/S to defend (Space is pause, see MatchScreen)
   useEffect(() => {
     const onKey = (e) => {
       if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) return;
@@ -260,7 +261,7 @@ const PitchView = forwardRef(function PitchView(
       let shot = e.shiftKey || props.current.loftMode ? "loft" : "ground";
       if (c === "ArrowLeft" || c === "KeyA") aim = "left";
       else if (c === "ArrowRight" || c === "KeyD") aim = "right";
-      else if (["Space", "Enter", "ArrowUp", "KeyW"].includes(c)) aim = "straight";
+      else if (c === "ArrowUp" || c === "KeyW") aim = "straight";
       else if (c === "ArrowDown" || c === "KeyS") {
         aim = "straight";
         shot = "defend";
@@ -396,25 +397,11 @@ const PitchView = forwardRef(function PitchView(
     if (s.phase === "shot") {
       const sh = s.shot;
       const k = (s.clock - sh.start) / sh.dur;
-      if (sh.kind === "six" && k > 0.82 && !sh.confetti) {
+      // the equipped "Six FX" celebration (a smaller one for fours)
+      if ((sh.kind === "six" ? k > 0.82 : sh.kind === "four" && k > 0.9) && !sh.confetti) {
         sh.confetti = true;
-        // camera flashes around the stands
-        for (let i = 0; i < 26; i++) {
-          s.particles.push({
-            x: Math.random() * s.cx * 2,
-            y: 236 + Math.random() * 30,
-            vx: 0,
-            vy: 0,
-            g: 0,
-            life: 150 + Math.random() * 500,
-            max: 400,
-            color: "#FFFFFF",
-            size: 2 + Math.random() * 2.5,
-            rot: 0,
-            vr: 0,
-          });
-        }
-        burst(s, sh.to.x, sh.to.y, 40, CONFETTI, 3.5, 0.0012, true);
+        // keep it in the part of the sky that is visible on every screen shape
+        celebrate(s, p.look?.fx ?? "confetti", sh.to.x, Math.max(sh.to.y, 250), s.cx * 2, 175, sh.kind === "six");
       }
       if (k >= 1) {
         s.phase = "after";
@@ -453,28 +440,6 @@ const PitchView = forwardRef(function PitchView(
 
 export default PitchView;
 
-// ---------- particles ----------
-function burst(s, x, y, n, colors, speed = 2, grav = 0.001, confetti = false) {
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const v = (0.3 + Math.random()) * speed * 0.1;
-    s.particles.push({
-      x,
-      y,
-      vx: Math.cos(a) * v,
-      vy: Math.sin(a) * v - (confetti ? 0.25 : 0.08),
-      g: grav,
-      life: confetti ? 1600 + Math.random() * 800 : 450 + Math.random() * 300,
-      max: confetti ? 2400 : 750,
-      color: colors[i % colors.length],
-      size: confetti ? 5 + Math.random() * 4 : 2 + Math.random() * 3,
-      rot: Math.random() * 6,
-      vr: (Math.random() - 0.5) * 0.02,
-      confetti,
-    });
-  }
-}
-
 // ---------- drawing ----------
 function rr(g, x, y, w, h, r) {
   g.beginPath();
@@ -492,6 +457,8 @@ function draw(g, view, s, p) {
   const theme = byId(THEMES, look.theme);
   const bat = byId(BATS, look.bat);
   const trail = byId(TRAILS, look.trail);
+  const ballStyle = byId(BALLS, look.ball);
+  const kit = byId(KITS, look.kit);
 
   // static scenery is drawn once into cached layers (much lighter, esp. in Firefox)
   const key = `${g.canvas.width}x${g.canvas.height}|${theme.id}|${crop}`;
@@ -554,17 +521,17 @@ function draw(g, view, s, p) {
 
   const drawBallNow = () => {
     if (!ballPos) return;
-    drawBall(g, ballPos.x, ballPos.y, ballPos.h, ballPos.sc, d.superBall, s, trail);
+    drawBall(g, ballPos.x, ballPos.y, ballPos.h, ballPos.sc, d.superBall, s, trail, ballStyle);
   };
 
   if (ballPos && ballPos.u < 1.12) drawBallNow();
   drawNearStumps(g, cx, s, t);
-  drawBatter(g, cx, s, t, p.batter, bat);
+  drawBatter(g, cx, s, t, p.batter, bat, kit);
   if (d) drawReadAids(g, cx, s, t, p.difficulty);
   if (d && p.timingRing) drawTimingRing(g, cx, s, t, p.difficulty);
   if (ballPos && ballPos.u >= 1.12) drawBallNow();
 
-  if (s.shot) drawShotBall(g, s, t, trail);
+  if (s.shot) drawShotBall(g, s, t, trail, ballStyle);
 
   // bounce dust puffs
   s.puffs = (s.puffs ?? []).filter((q) => t - q.at < 450);
@@ -601,23 +568,9 @@ function draw(g, view, s, p) {
     g.globalAlpha = 1;
   }
 
-  // particles
-  for (const q of s.particles) {
-    g.globalAlpha = clamp(q.life / (q.max * 0.5));
-    g.fillStyle = q.color;
-    if (q.confetti) {
-      g.save();
-      g.translate(q.x, q.y);
-      g.rotate(q.rot);
-      g.fillRect(-q.size / 2, -q.size / 4, q.size, q.size / 2);
-      g.restore();
-    } else {
-      g.beginPath();
-      g.arc(q.x, q.y, q.size, 0, Math.PI * 2);
-      g.fill();
-    }
-  }
-  g.globalAlpha = 1;
+  // particles + celebration overlays
+  drawParticles(g, s);
+  drawFx(g, s, lw, H);
 
   // delivery label
   if (s.label && t - s.label.at < 900) {
@@ -747,6 +700,19 @@ function drawCrowd(g, lw, cx, t, excite, theme) {
     g.fillStyle = CROWD_COLORS[i];
     g.fill(path);
   });
+  if (theme.snow) {
+    // falling snow over the stands (positions from time, no particle bookkeeping)
+    g.fillStyle = "rgba(255,255,255,0.85)";
+    const flakes = new Path2D();
+    for (let i = 0; i < 60; i++) {
+      const fx = (((i * 97.3) % lw) + Math.sin(t / 900 + i) * 14 + lw) % lw;
+      const fy = (i * 53 + t * (0.02 + (i % 5) * 0.006)) % 300;
+      const fr = 1 + (i % 3) * 0.7;
+      flakes.moveTo(fx + fr, fy);
+      flakes.arc(fx, fy, fr, 0, Math.PI * 2);
+    }
+    g.fill(flakes);
+  }
 }
 
 function drawCushion(g, lw, cx, theme) {
@@ -868,7 +834,7 @@ function drawHitZone(g, cx, t, heat, gold) {
   g.restore();
 }
 
-function drawBall(g, x, y, h, sc, superBall, s, trail) {
+function drawBall(g, x, y, h, sc, superBall, s, trail, ballStyle) {
   const r = 12 * sc;
   // shadow: smaller and fainter the higher the ball is
   const hk = 1 / (1 + h * 0.012);
@@ -880,51 +846,13 @@ function drawBall(g, x, y, h, sc, superBall, s, trail) {
   g.globalAlpha = 1;
   const by = y - h * sc;
   // trail
-  s.trail.push({ x, y: by });
+  s.trail.push({ x, y: by, r });
   if (s.trail.length > 7) s.trail.shift();
-  s.trail.forEach((q, i) => {
-    g.globalAlpha = (i / s.trail.length) * (trail.id === "classic" ? 0.35 : 0.6);
-    g.fillStyle = superBall ? "#FFE066" : trail.colors[(i + Math.floor(s.clock / 60)) % trail.colors.length];
-    g.beginPath();
-    g.arc(q.x, q.y, r * (0.4 + i / 14), 0, Math.PI * 2);
-    g.fill();
-  });
-  g.globalAlpha = 1;
-  drawBallBody(g, x, by, r, superBall, s.clock / (s.delivery?.bowler === "spin" ? 22 : 40));
+  drawTrailDots(g, s.trail, trail, superBall, s.clock, 0.6, (q, i) => r * (0.4 + i / 14));
+  drawBallBody(g, x, by, r, superBall, s.clock / (s.delivery?.bowler === "spin" ? 22 : 40), ballStyle, s.clock);
 }
 
-function drawBallBody(g, x, y, r, superBall, rot = 0) {
-  if (superBall) {
-    // cheap halo
-    g.fillStyle = "rgba(255,224,102,0.28)";
-    g.beginPath();
-    g.arc(x, y, r * 2, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = "rgba(255,224,102,0.35)";
-    g.beginPath();
-    g.arc(x, y, r * 1.45, 0, Math.PI * 2);
-    g.fill();
-  }
-  g.fillStyle = superBall ? "#FFB52E" : "#E8364F";
-  g.beginPath();
-  g.arc(x, y, r, 0, Math.PI * 2);
-  g.fill();
-  g.strokeStyle = "#FFFFFF";
-  g.lineWidth = Math.max(1, r / 5);
-  g.stroke();
-  // seam, rotating so the ball visibly spins
-  g.save();
-  g.translate(x, y);
-  g.rotate(rot);
-  g.strokeStyle = "#FFE066";
-  g.lineWidth = Math.max(0.8, r / 6);
-  g.beginPath();
-  g.ellipse(0, 0, r * 0.35, r * 0.92, 0, 0, Math.PI * 2);
-  g.stroke();
-  g.restore();
-}
-
-function drawShotBall(g, s, t, trail) {
+function drawShotBall(g, s, t, trail, ballStyle) {
   const sh = s.shot;
   const k = clamp((t - sh.start) / sh.dur);
   const e = easeOut(k);
@@ -940,22 +868,14 @@ function drawShotBall(g, s, t, trail) {
   s.shotTrail = s.shotTrail ?? [];
   s.shotTrail.push({ x, y: gy - lift, r });
   if (s.shotTrail.length > 9) s.shotTrail.shift();
-  if (trail.id !== "classic" || sh.kind === "six") {
-    s.shotTrail.forEach((q, i) => {
-      g.globalAlpha = (i / s.shotTrail.length) * 0.55;
-      g.fillStyle = trail.colors[(i + Math.floor(t / 60)) % trail.colors.length];
-      g.beginPath();
-      g.arc(q.x, q.y, q.r * (0.3 + i / 12), 0, Math.PI * 2);
-      g.fill();
-    });
-  }
+  if (trail.id !== "classic" || sh.kind === "six") drawTrailDots(g, s.shotTrail, trail, false, t, 0.55, (q, i) => q.r * (0.3 + i / 12));
   g.globalAlpha = 0.25;
   g.fillStyle = "#0B0F3A";
   g.beginPath();
   g.ellipse(x, gy, r, r * 0.4, 0, 0, Math.PI * 2);
   g.fill();
   g.globalAlpha = 1;
-  drawBallBody(g, x, gy - lift, r, s.delivery?.superBall, t / 25);
+  drawBallBody(g, x, gy - lift, r, s.delivery?.superBall, t / 25, ballStyle, t);
   if (sh.caught && k > 0.9) {
     // keeper's gloves
     g.fillStyle = "#FFB52E";

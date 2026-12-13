@@ -330,7 +330,7 @@ export function judge(diff, difficultyKey, mult = 1) {
   else if (a <= w.great) grade = "great";
   else if (a <= w.good) grade = "good";
   else if (a <= w.edge) grade = "edge";
-  return { grade, early: diff < 0, diff };
+  return { grade, early: diff < 0, diff, mult };
 }
 
 /** How much easier the timing is for this shot choice. */

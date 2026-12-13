@@ -126,7 +126,12 @@ function batterPose(s, t) {
   return s.batPose;
 }
 
-export function drawBatter(g, cx, s, t, colors, bat) {
+export function drawBatter(g, cx, s, t, colors, bat, kit = {}) {
+  const helmet = kit.helmet ?? colors.primary;
+  const helmetStripe = kit.stripe ?? colors.secondary;
+  const gloves = kit.gloves ?? colors.secondary;
+  const pads = kit.pads ?? "#FFFFFF";
+  const padLines = kit.padLines ?? "#D9DCE8";
   const p = batterPose(s, t);
   const bounce = p.bounce ?? 0;
   const footY = 764;
@@ -158,8 +163,8 @@ export function drawBatter(g, cx, s, t, colors, bat) {
     limb(g, hx, hipY, mx, my, mx, my, 12, INK);
     limb(g, hx, hipY, mx, my, mx, my, 9, "#F2F3F8");
     limb(g, mx, my, mx, my, fx, fy - 5, 14, INK);
-    limb(g, mx, my, mx, my, fx, fy - 5, 10.5, "#FFFFFF");
-    g.strokeStyle = "#D9DCE8";
+    limb(g, mx, my, mx, my, fx, fy - 5, 10.5, pads);
+    g.strokeStyle = padLines;
     g.lineWidth = 1.5;
     g.beginPath();
     g.moveTo(mx - 3, my + 6);
@@ -220,7 +225,7 @@ export function drawBatter(g, cx, s, t, colors, bat) {
     limb(g, sx, sy, ex, ey, handX, hy, 6, colors.primary);
   });
   // gloves
-  g.fillStyle = colors.secondary;
+  g.fillStyle = gloves;
   g.strokeStyle = INK;
   g.lineWidth = 2;
   g.beginPath();
@@ -233,14 +238,32 @@ export function drawBatter(g, cx, s, t, colors, bat) {
   const hdy = shY - Math.cos(p.lean + p.head) * 12;
   g.beginPath();
   g.arc(hdx, hdy, 12, 0, Math.PI * 2);
-  g.fillStyle = colors.primary;
+  g.fillStyle = helmet;
   g.fill();
+  if (kit.flames) {
+    // flame decal licking up the back of the helmet
+    g.fillStyle = "#FFB52E";
+    g.beginPath();
+    g.moveTo(hdx - 10, hdy + 6);
+    for (let i = 0; i <= 4; i++) g.lineTo(hdx - 10 + i * 5, hdy + (i % 2 ? -8 : 2) + Math.sin(t / 120 + i) * 1.5);
+    g.lineTo(hdx + 10, hdy + 6);
+    g.closePath();
+    g.fill();
+  }
+  if (kit.shine) {
+    // moving glint
+    const gx = Math.sin(t / 700) * 5;
+    g.fillStyle = "rgba(255,255,255,0.7)";
+    g.beginPath();
+    g.ellipse(hdx - 4 + gx, hdy - 5, 3.5, 2, -0.5, 0, Math.PI * 2);
+    g.fill();
+  }
   g.strokeStyle = INK;
   g.lineWidth = 2.5;
   g.stroke();
   g.beginPath();
   g.arc(hdx, hdy, 12, Math.PI * 1.12, Math.PI * 1.88);
-  g.strokeStyle = colors.secondary;
+  g.strokeStyle = helmetStripe;
   g.lineWidth = 3.5;
   g.stroke();
   // neck guard
@@ -259,7 +282,7 @@ function drawBat(g, hx, hy, ang, bat, t) {
   if (bat.glow) {
     const gl = 4 + Math.sin(t / 200) * 1.5;
     rr(g, -7 - gl, 10 - gl, 14 + gl * 2, 44 + gl * 2, 5 + gl);
-    g.fillStyle = "rgba(255,224,102,0.35)";
+    g.fillStyle = typeof bat.glow === "string" ? bat.glow : "rgba(255,224,102,0.35)";
     g.fill();
   }
   rr(g, -7, 10, 14, 44, 5);
@@ -274,6 +297,18 @@ function drawBat(g, hx, hy, ang, bat, t) {
   g.moveTo(0, 14);
   g.lineTo(0, 50);
   g.stroke();
+  if (bat.stars) {
+    // twinkling sparkles on the blade
+    g.fillStyle = "#FFFFFF";
+    for (let i = 0; i < 4; i++) {
+      const a = 0.4 + 0.6 * Math.abs(Math.sin(t / 260 + i * 1.7));
+      g.globalAlpha = a;
+      g.beginPath();
+      g.arc(i % 2 ? -3.5 : 3.5, 18 + i * 9, 1.4, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+  }
   g.restore();
 }
 

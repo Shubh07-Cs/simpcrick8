@@ -1,11 +1,12 @@
 import { useState } from "react";
 import Icon from "../components/Icon";
-import { BATS, TRAILS, THEMES } from "../game/shop";
+import { BATS, BALLS, TRAILS, FX, KITS, THEMES, byId } from "../game/shop";
+import { teamById } from "../game/teams";
+import LoadoutPreview from "../components/LoadoutPreview";
 import { levelInfo, dailyChallenge, todayKey, dailyReward } from "../game/progression";
 import { store } from "../game/storage";
 import { sfx } from "../game/audio";
 import { useStore } from "../useStore";
-import { StadiumBackdrop } from "./Screens";
 
 const click = (fn) => () => {
   sfx.click();
@@ -20,45 +21,72 @@ export function CoinChip({ coins }) {
   );
 }
 
-export function LevelChip({ xp }) {
-  const { level, into, need } = levelInfo(xp);
-  return (
-    <span className="chip level-chip">
-      <b>Lv {level}</b>
-      <span className="mini-bar">
-        <i style={{ width: `${(into / need) * 100}%` }} />
-      </span>
-    </span>
-  );
-}
 
 const TABS = [
-  { key: "bats", slot: "bat", label: "Bats", list: BATS },
-  { key: "trails", slot: "trail", label: "Ball trails", list: TRAILS },
-  { key: "themes", slot: "theme", label: "Stadiums", list: THEMES },
+  { key: "bats", slot: "bat", label: "Bats", list: BATS, what: "Your bat, in every swing" },
+  { key: "balls", slot: "ball", label: "Balls", list: BALLS, what: "The match ball, every delivery" },
+  { key: "trails", slot: "trail", label: "Trails", list: TRAILS, what: "The streak behind the ball" },
+  { key: "fx", slot: "fx", label: "Six FX", list: FX, what: "What happens when you hit a six" },
+  { key: "kits", slot: "kit", label: "Kits", list: KITS, what: "Helmet, pads and gloves" },
+  { key: "themes", slot: "theme", label: "Stadiums", list: THEMES, what: "Where every match is played" },
 ];
+
+
+const FX_ICON = { confetti: "🎊", fireworks: "🎆", coins: "🪙", lightning: "⚡", rainbow: "🌈" };
 
 function Preview({ kind, item }) {
   if (kind === "bats")
     return (
       <svg viewBox="0 0 60 90" className="preview" aria-hidden="true">
-        <rect x="26" y="4" width="8" height="24" rx="3" fill={item.grip} />
+        {item.glow && <rect x="12" y="18" width="36" height="72" rx="12" fill={typeof item.glow === "string" ? item.glow : "rgba(255,224,102,0.4)"} />}
+        <rect x="26" y="4" width="8" height="24" rx="3" fill={item.grip} stroke="#15120e" strokeWidth="2" />
         <rect x="18" y="24" width="24" height="60" rx="7" fill={item.body} stroke={item.edge} strokeWidth="3" />
         <line x1="30" y1="30" x2="30" y2="78" stroke={item.stripe} strokeWidth="4" />
+        {item.stars && [36, 52, 68].map((y, i) => <circle key={y} cx={i % 2 ? 24 : 36} cy={y} r="2" fill="#fff" />)}
+      </svg>
+    );
+  if (kind === "balls")
+    return (
+      <svg viewBox="0 0 90 60" className="preview" aria-hidden="true">
+        {item.halo && <circle cx="45" cy="30" r="26" fill={item.halo} />}
+        {item.flame && [0, 1, 2, 3, 4, 5].map((i) => <circle key={i} cx={45 + Math.cos(i) * 18} cy={30 + Math.sin(i) * 18} r="7" fill={i % 2 ? "#FFE066" : "#FF6A00"} />)}
+        <circle cx="45" cy="30" r="18" fill={item.fill} stroke={item.rim} strokeWidth="3.5" />
+        <ellipse cx="45" cy="30" rx="6" ry="16" fill="none" stroke={item.seam} strokeWidth="2.5" />
       </svg>
     );
   if (kind === "trails")
     return (
       <svg viewBox="0 0 90 60" className="preview" aria-hidden="true">
-        {item.colors.map((c, i) => (
-          <circle key={i} cx={10 + i * (50 / Math.max(1, item.colors.length - 1))} cy={30} r={4 + i * 2} fill={c} opacity={0.5 + i * 0.08} />
-        ))}
-        {[0, 1, 2, 3].map((i) => (
-          <circle key={`t${i}`} cx={14 + i * 12} cy={30} r={3 + i * 1.5} fill={item.colors[i % item.colors.length]} opacity={0.25 + i * 0.15} />
-        ))}
-        <circle cx="72" cy="30" r="11" fill="#E8364F" stroke="#fff" strokeWidth="2" />
+        {[0, 1, 2, 3, 4, 5].map((i) =>
+          item.spark && i % 2 === 0 ? (
+            <path key={i} d={`M${12 + i * 9} ${30 - (3 + i)}L${14 + i * 9} 30L${12 + i * 9} ${33 + i}L${10 + i * 9} 30Z`} fill={item.colors[i % item.colors.length]} />
+          ) : (
+            <circle key={i} cx={12 + i * 9} cy={30} r={2.5 + i * 1.3} fill={item.colors[i % item.colors.length]} opacity={0.35 + i * 0.1} />
+          ),
+        )}
+        <circle cx="74" cy="30" r="11" fill="#E8364F" stroke="#fff" strokeWidth="2" />
       </svg>
     );
+  if (kind === "fx")
+    return (
+      <span className="preview fx-preview" aria-hidden="true">
+        {FX_ICON[item.id] ?? "✨"}
+      </span>
+    );
+  if (kind === "kits") {
+    const helmet = item.helmet ?? "#2A2FC9";
+    return (
+      <svg viewBox="0 0 90 60" className="preview" aria-hidden="true">
+        <circle cx="45" cy="28" r="20" fill={helmet} stroke="#15120e" strokeWidth="3" />
+        {item.flames && <path d="M28 36 L33 22 L38 34 L43 20 L48 34 L53 22 L58 36 Z" fill="#FFB52E" />}
+        <path d="M27 24 A20 20 0 0 1 63 24" fill="none" stroke={item.stripe ?? "#FFB52E"} strokeWidth="4" />
+        {item.shine && <ellipse cx="38" cy="18" rx="5" ry="3" fill="rgba(255,255,255,0.75)" />}
+        <rect x="35" y="46" width="20" height="5" rx="2" fill="#15120e" />
+        <circle cx="16" cy="44" r="7" fill={item.gloves ?? "#FFB52E"} stroke="#15120e" strokeWidth="2" />
+        <circle cx="74" cy="44" r="7" fill={item.gloves ?? "#FFB52E"} stroke="#15120e" strokeWidth="2" />
+      </svg>
+    );
+  }
   return (
     <svg viewBox="0 0 90 60" className="preview" aria-hidden="true">
       <defs>
@@ -70,6 +98,7 @@ function Preview({ kind, item }) {
       <rect width="90" height="34" fill={`url(#sky-${item.id})`} />
       {item.sun && <circle cx="66" cy="16" r="8" fill="#FFF4C2" />}
       {item.lights && [14, 76].map((x) => <rect key={x} x={x - 5} y="6" width="10" height="5" rx="2" fill="#FFE066" />)}
+      {item.snow && [8, 22, 40, 57, 70, 84].map((x, i) => <circle key={x} cx={x} cy={8 + ((i * 7) % 20)} r="1.6" fill="#fff" />)}
       <rect y="26" width="90" height="8" fill={item.stands[1]} />
       <rect y="34" width="90" height="26" fill={item.grass[0]} />
       <rect y="42" width="90" height="7" fill={item.grass[1]} />
@@ -79,74 +108,155 @@ function Preview({ kind, item }) {
 }
 
 export function Shop({ go }) {
-  const { profile } = useStore();
+  const { profile, settings } = useStore();
   const [tab, setTab] = useState("bats");
-  const [flash, setFlash] = useState(null);
+  const [pick, setPick] = useState(null); // item being looked at (may be locked)
+  const [msg, setMsg] = useState(null);
+  const [unlocked, setUnlocked] = useState(null);
   const t = TABS.find((x) => x.key === tab);
+  const team = teamById(settings.team);
+  const item = pick && t.list.some((x) => x.id === pick) ? t.list.find((x) => x.id === pick) : byId(t.list, profile.equipped[t.slot]);
+  const owned = profile.owned[tab]?.includes(item.id);
+  const equipped = profile.equipped[t.slot] === item.id;
+  // the preview shows what you're looking at, even before you buy it
+  const look = { ...profile.equipped, [t.slot]: item.id };
 
-  const act = (item) => {
-    const owned = profile.owned[tab].includes(item.id);
+  const choose = (it) => {
+    sfx.click();
+    setPick(it.id);
+    setMsg(null);
+  };
+  const action = () => {
+    if (equipped) return;
     if (owned) {
       sfx.click();
       store.equip(t.slot, item.id);
       return;
     }
     if (profile.coins < item.price) {
-      setFlash({ id: item.id, msg: `Need ${item.price - profile.coins} more coins` });
+      sfx.click();
+      setMsg(`You need ${item.price - profile.coins} more coins. Win matches and finish missions to earn them!`);
       return;
     }
     if (store.buy(tab, item.id, item.price)) {
-      sfx.power();
+      sfx.win();
       store.equip(t.slot, item.id);
-      setFlash({ id: item.id, msg: "Unlocked!" });
+      setUnlocked({ item, tab: t });
     }
   };
 
   return (
-    <div className="screen select">
-      <StadiumBackdrop />
-      <header className="screen-head">
-        <button className="btn-icon" aria-label="Back" onClick={click(() => go("menu"))}>
-          <Icon name="back" />
-        </button>
-        <h1>Shop</h1>
-        <span className="head-right">
-          <CoinChip coins={profile.coins} />
-        </span>
-      </header>
-      <p className="screen-sub">Earn coins from runs, wins and missions. Unlocks show up in every match.</p>
-      <div className="tabs wide-tabs">
-        {TABS.map((x) => (
-          <button key={x.key} className={tab === x.key ? "on" : ""} onClick={click(() => setTab(x.key))}>
-            {x.label}
+    <div className="screen cs shop2">
+      <div className="cs-main">
+        <header className="cs-head">
+          <button className="cs-back" aria-label="Back" onClick={click(() => go("menu"))}>
+            <Icon name="back" size={20} />
           </button>
-        ))}
+          <div>
+            <h1>Shop</h1>
+            <p>Earn coins from runs, wins and missions. Tap anything to preview it.</p>
+          </div>
+          <span className="shop-coins">
+            <i className="cm-coins" /> {profile.coins}
+          </span>
+        </header>
+        <div className="cs-tabs shop-tabs">
+          {TABS.map((x) => {
+            const fresh = x.list.some((it) => it.price > 0 && it.price <= profile.coins && !profile.owned[x.key]?.includes(it.id));
+            return (
+              <button
+                key={x.key}
+                className={tab === x.key ? "on" : ""}
+                onClick={click(() => {
+                  setTab(x.key);
+                  setPick(null);
+                  setMsg(null);
+                })}
+              >
+                {x.label}
+                {fresh && <i className="tab-dot" />}
+              </button>
+            );
+          })}
+        </div>
+        <div className="shop2-grid">
+          {t.list.map((it) => {
+            const own = profile.owned[tab]?.includes(it.id);
+            const on = profile.equipped[t.slot] === it.id;
+            const sel = item.id === it.id;
+            return (
+              <button key={it.id} className={`shop2-card ${sel ? "sel" : ""} ${on ? "on" : ""} ${own ? "" : "locked"}`} onClick={() => choose(it)}>
+                {on && (
+                  <span className="cs-tick">
+                    <Icon name="check" size={14} />
+                  </span>
+                )}
+                <Preview kind={tab} item={it} />
+                <b>{it.name}</b>
+                {own ? (
+                  <span className="shop2-tag own">{on ? "Equipped" : "Owned"}</span>
+                ) : (
+                  <span className={`shop2-tag price ${profile.coins >= it.price ? "" : "poor"}`}>
+                    <i className="cm-coins" /> {it.price}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
-      <div className="shop-grid">
-        {t.list.map((item) => {
-          const owned = profile.owned[tab].includes(item.id);
-          const equipped = profile.equipped[t.slot] === item.id;
-          const afford = profile.coins >= item.price;
-          return (
-            <button key={item.id} className={`shop-card ${equipped ? "on" : ""}`} onClick={() => act(item)}>
-              <Preview kind={tab} item={item} />
-              <b>{item.name}</b>
-              {equipped ? (
-                <span className="shop-tag equipped">
-                  <Icon name="check" size={14} /> Equipped
-                </span>
-              ) : owned ? (
-                <span className="shop-tag owned">Equip</span>
-              ) : (
-                <span className={`shop-tag price ${afford ? "" : "poor"}`}>
-                  <i className="coin" /> {item.price}
-                </span>
-              )}
-              {flash?.id === item.id && <span className="shop-flash">{flash.msg}</span>}
+
+      <aside className="cs-side shop2-side">
+        <div className="shop2-preview">
+          <LoadoutPreview look={look} colors={{ primary: team.primary, secondary: team.secondary }} />
+          {!owned && <span className="try-tag">Preview</span>}
+        </div>
+        <div className="shop2-info">
+          <small>{t.what}</small>
+          <h2>{item.name}</h2>
+          {item.blurb && <p>{item.blurb}</p>}
+        </div>
+        {msg && <p className="shop2-msg">{msg}</p>}
+        <div className="cs-action">
+          <button className={`cs-go ${equipped ? "done" : ""} ${!owned && profile.coins < item.price ? "poor" : ""}`} onClick={action} disabled={equipped}>
+            {equipped ? (
+              <>
+                <Icon name="check" size={22} /> Equipped
+              </>
+            ) : owned ? (
+              "Equip"
+            ) : (
+              <>
+                Buy · <i className="cm-coins big" /> {item.price}
+              </>
+            )}
+          </button>
+        </div>
+      </aside>
+
+      {unlocked && (
+        <div className="unlock-overlay" onClick={() => setUnlocked(null)}>
+          <div className="confetti" aria-hidden="true">
+            {Array.from({ length: 24 }, (_, i) => (
+              <i key={i} style={{ "--i": i }} />
+            ))}
+          </div>
+          <div className="unlock-card" onClick={(e) => e.stopPropagation()}>
+            <small>Unlocked!</small>
+            <div className="unlock-art">
+              <Preview kind={unlocked.tab.key} item={unlocked.item} />
+            </div>
+            <h2>{unlocked.item.name}</h2>
+            <p>Equipped. {unlocked.tab.what}: you’ll see it in your very next match.</p>
+            <button className="cs-go" onClick={click(() => go("teams"))}>
+              <Icon name="play" size={22} /> Try it now
             </button>
-          );
-        })}
-      </div>
+            <button className="ch-link center" onClick={click(() => setUnlocked(null))}>
+              Keep shopping
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -157,8 +267,7 @@ export function Missions({ go, onDaily }) {
   const doneToday = profile.daily.lastWin === todayKey();
   const nextStreak = doneToday ? profile.daily.streak : profile.daily.streak + 1;
   return (
-    <div className="screen select">
-      <StadiumBackdrop />
+    <div className="screen cm comic">
       <header className="screen-head">
         <button className="btn-icon" aria-label="Back" onClick={click(() => go("menu"))}>
           <Icon name="back" />
