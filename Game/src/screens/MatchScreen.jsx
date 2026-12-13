@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import PitchView from "../components/PitchView";
 import Icon from "../components/Icon";
-import { createDelivery, calloutFor, commentary, seededRng, ZONES, randomField, captainField } from "../game/engine";
+import { createDelivery, calloutFor, commentary, seededRng, ZONES, randomField, captainField, attackFor, bowlerForOver } from "../game/engine";
 import { levelInfo } from "../game/progression";
 import { sfx, music } from "../game/audio";
 import { store } from "../game/storage";
@@ -26,9 +26,11 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
   const fresh = () => ({ runs: 0, wkts: 0, balls: 0, log: [], fours: 0, sixes: 0, perfects: 0, streak: 0, bestStreak: 0, gaps: 0, combo: 0 });
   const [field, setField] = useState({});
   const [bowlerType, setBowlerType] = useState(null);
+  const [bowlerStyle, setBowlerStyle] = useState(null);
   const fieldRef = useRef({});
   const history = useRef([]);
   const bowlerStart = useRef(rng.current() < 0.5 ? 0 : 1);
+  const attack = useRef(attackFor(config.opponentId)); // this opponent's bowling styles
   const [timing, setTiming] = useState(null);
   const [inn, setInn] = useState(0);
   const [sides, setSides] = useState([fresh(), fresh()]);
@@ -37,7 +39,7 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
   const [superNext, setSuperNext] = useState(false);
   const [callout, setCallout] = useState(
     config.stageLabel
-      ? { id: 0, title: config.stageLabel.toUpperCase(), tone: "gold", big: false, sub: `vs ${config.opponentName}` }
+      ? { id: 0, title: config.stageLabel.toUpperCase(), tone: "gold", big: false, sub: `vs ${config.opponentName} · ${attack.current.pace.name} & ${attack.current.spin.name}` }
       : config.mode === "daily"
         ? { id: 0, title: "DAILY CHALLENGE", tone: "gold", big: false, sub: `Chase ${config.innings[0].target} · same for everyone today` }
         : endless
@@ -79,23 +81,29 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
     const over = Math.floor(bowled / 6);
     const speed = endless ? Math.max(0.55, Math.pow(0.95, over)) : 1;
     const bowler = (over + bowlerStart.current) % 2 === 0 ? "pace" : "spin";
+    const style = bowlerForOver(attack.current, bowler, over, config.balls / 6);
     // new over: new bowler, captain sets the field
     if (bowled % 6 === 0) {
       let msg = null;
-      if (bowled === 0) fieldRef.current = randomField(config.difficulty, rng.current);
+      if (bowled === 0) fieldRef.current = randomField(config.difficulty, rng.current, style.fieldBias);
       else {
-        const cap = captainField(config.difficulty, history.current.slice(-12), rng.current);
+        const cap = captainField(config.difficulty, history.current.slice(-12), rng.current, style.fieldBias);
         fieldRef.current = cap.field;
         msg = cap.msg;
       }
       setField(fieldRef.current);
       setBowlerType(bowler);
-      if (bowled > 0) setLine(`Over ${over + 1}: ${bowler === "spin" ? "spinner" : "fast bowler"} on.${msg ? ` ${msg}!` : ""}`);
+      setBowlerStyle(style);
+      if (bowled > 0) {
+        setLine(`Over ${over + 1}: ${style.name} on.${msg ? ` ${msg}!` : ""}`);
+        // bowling change: say who's coming on before the first ball
+        setCallout((p) => ({ id: p.id + 1, title: `${style.icon} ${style.name.toUpperCase()}`, tone: "white", big: false, sub: style.blurb }));
+      } else setLine(`${style.icon} ${style.name} opens the bowling.`);
     }
-    const d = createDelivery(config.difficulty, { bowler, superBall: L.superNext, rng: rng.current, speed });
+    const d = createDelivery(config.difficulty, { bowler, mix: style.mix, superBall: L.superNext, rng: rng.current, speed: speed * style.speedMult });
     d.field = fieldRef.current;
     pitch.current?.bowl(d);
-  }, [config.difficulty, endless, tutorial]);
+  }, [config.difficulty, config.balls, endless, tutorial]);
 
   // first ball
   useEffect(() => {
@@ -350,10 +358,16 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
             </div>
             {superNext && <div className="super-chip">⚡ SUPER BALL READY</div>}
 
+            {bowlerStyle && (
+              <div className="bowler-label" key={bowlerStyle.id}>
+                {bowlerStyle.icon} {bowlerStyle.name}
+                <small>{bowlerStyle.blurb}</small>
+              </div>
+            )}
             <div className="over-dots" aria-label="This over">
               {bowlerType && (
-                <span className={`bowler-mini ${bowlerType}`} title={bowlerType === "spin" ? "Spin bowler" : "Pace bowler"}>
-                  {bowlerType === "spin" ? "🌀" : "⚡"}
+                <span className={`bowler-mini ${bowlerType}`} title={bowlerStyle ? `${bowlerStyle.name}: ${bowlerStyle.blurb}` : bowlerType === "spin" ? "Spin bowler" : "Pace bowler"}>
+                  {bowlerStyle?.icon ?? (bowlerType === "spin" ? "🌀" : "⚡")}
                 </span>
               )}
               {Array.from({ length: 6 }, (_, i) => {

@@ -29,6 +29,7 @@ export default function App() {
       difficulty,
       ...rules,
       opponentName: opp.name,
+      opponentId: opp.id,
       innings: [
         {
           name: me.name,
@@ -80,6 +81,7 @@ export default function App() {
       difficulty: t.difficulty,
       ...matchRules(t.difficulty, t.overs),
       opponentName: opp.name,
+      opponentId: opp.id,
       innings: [
         {
           name: me.name,
@@ -119,6 +121,7 @@ export default function App() {
       balls: Infinity,
       wickets: 3,
       opponentName: opp.name,
+      opponentId: opp.id,
       innings: [myInnings(me, opp)],
     });
     setScreen("match");
@@ -137,6 +140,7 @@ export default function App() {
       wickets: dc.wickets,
       seed: dc.seed,
       opponentName: opp.name,
+      opponentId: opp.id,
       innings: [myInnings(me, opp, dc.target)],
     });
     setScreen("match");

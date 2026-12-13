@@ -2289,3 +2289,39 @@ p {
   top: 57%;
   transform: translateX(-50%);
 }
+
+/* who is bowling this over (changes every over) */
+.bowler-label {
+  display: inline-flex;
+  flex-direction: column;
+  align-self: flex-start;
+  gap: 1px;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: rgba(11, 15, 58, 0.82);
+  border: 2px solid #ffe066;
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  animation: bowler-label-in 420ms ease-out;
+}
+.bowler-label small {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: rgba(255, 255, 255, 0.78);
+}
+@keyframes bowler-label-in {
+  from {
+    opacity: 0;
+    transform: translateX(-14px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
