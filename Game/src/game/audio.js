@@ -117,3 +117,91 @@ export const sfx = {
     tone({ freq: 400, to: 1600, dur: 0.4, type: "sawtooth", gain: 0.08 });
   },
 };
+
+// ---------- background music (a small synthesized loop, no audio files) ----------
+const BPM = 112;
+const STEP = 60 / BPM / 2; // eighth notes
+// chord roots (A minor → F → C → G), 8 steps each
+const ROOTS = [57, 53, 48, 55];
+const MELODY = [69, 0, 72, 0, 74, 72, 69, 0, 65, 0, 69, 0, 72, 0, 69, 67, 64, 0, 67, 0, 72, 0, 67, 64, 67, 0, 71, 0, 74, 72, 71, 67];
+const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
+
+let musicTimer = null;
+let musicBus = null;
+let nextTime = 0;
+let stepIdx = 0;
+
+function note(freq, start, dur, type, gain) {
+  const o = ctx.createOscillator();
+  o.type = type;
+  o.frequency.value = freq;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, start);
+  g.gain.linearRampToValueAtTime(gain, start + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.001, start + dur);
+  o.connect(g).connect(musicBus);
+  o.start(start);
+  o.stop(start + dur + 0.05);
+}
+
+function hat(start) {
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuf;
+  const f = ctx.createBiquadFilter();
+  f.type = "highpass";
+  f.frequency.value = 7000;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.12, start);
+  g.gain.exponentialRampToValueAtTime(0.001, start + 0.05);
+  src.connect(f).connect(g).connect(musicBus);
+  src.start(start, Math.random());
+  src.stop(start + 0.06);
+}
+
+function kick(start) {
+  const o = ctx.createOscillator();
+  o.frequency.setValueAtTime(140, start);
+  o.frequency.exponentialRampToValueAtTime(45, start + 0.12);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.5, start);
+  g.gain.exponentialRampToValueAtTime(0.001, start + 0.18);
+  o.connect(g).connect(musicBus);
+  o.start(start);
+  o.stop(start + 0.2);
+}
+
+function schedule() {
+  while (nextTime < ctx.currentTime + 0.25) {
+    const bar = Math.floor(stepIdx / 8) % ROOTS.length;
+    const i = stepIdx % 8;
+    const root = ROOTS[bar];
+    if (i % 2 === 0) note(midi(root - 12), nextTime, STEP * 1.6, "triangle", 0.22);
+    if (i === 0 || i === 4) kick(nextTime);
+    hat(nextTime);
+    const m = MELODY[stepIdx % MELODY.length];
+    if (m) note(midi(m), nextTime, STEP * 1.4, "square", 0.045);
+    nextTime += STEP;
+    stepIdx++;
+  }
+}
+
+export const music = {
+  start() {
+    if (musicTimer || !store.get().settings.sound || store.get().settings.music === false) return;
+    if (!ensure()) return;
+    musicBus = ctx.createGain();
+    musicBus.gain.value = 0.35;
+    musicBus.connect(master);
+    nextTime = ctx.currentTime + 0.05;
+    musicTimer = setInterval(schedule, 100);
+  },
+  stop() {
+    if (!musicTimer) return;
+    clearInterval(musicTimer);
+    musicTimer = null;
+    const bus = musicBus;
+    bus.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
+    setTimeout(() => bus.disconnect(), 600);
+    musicBus = null;
+  },
+};

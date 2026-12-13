@@ -142,8 +142,23 @@ export default function App() {
     setScreen("match");
   };
 
+  const startTutorial = () => {
+    const me = teamById(store.get().settings.team);
+    const opp = CLUBS.find((t) => t.id !== me.id);
+    setMatch({
+      key: Date.now(),
+      mode: "tutorial",
+      difficulty: "easy",
+      balls: Infinity,
+      wickets: Infinity,
+      opponentName: opp.name,
+      innings: [myInnings(me, opp)],
+    });
+    setScreen("match");
+  };
+
   const restart = () => {
-    const again = { quick: startQuick, endless: startEndless, daily: startDaily }[match.mode];
+    const again = { quick: startQuick, endless: startEndless, daily: startDaily, tutorial: startTutorial }[match.mode];
     if (again) again();
     else startDuel(match.names);
   };
@@ -151,7 +166,7 @@ export default function App() {
   return (
     <div className="app">
       {screen === "loading" && <Loading onDone={loaded} />}
-      {screen === "menu" && <Menu go={go} onEndless={startEndless} onDaily={startDaily} />}
+      {screen === "menu" && <Menu go={go} onEndless={startEndless} onDaily={startDaily} onTutorial={startTutorial} />}
       {screen === "shop" && <Shop go={go} />}
       {screen === "missions" && <Missions go={go} onDaily={startDaily} />}
       {screen === "teams" && <TeamSelect go={go} onPlay={startQuick} />}
@@ -165,7 +180,7 @@ export default function App() {
           config={match}
           onExit={() => setScreen(match.mode === "tour" ? "tour" : "menu")}
           onRestart={restart}
-          onContinue={finishTour}
+          onContinue={match.mode === "tutorial" ? () => setScreen("teams") : finishTour}
         />
       )}
     </div>

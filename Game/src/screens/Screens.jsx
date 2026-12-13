@@ -65,7 +65,7 @@ export function Loading({ onDone }) {
   );
 }
 
-export function Menu({ go, onEndless, onDaily }) {
+export function Menu({ go, onEndless, onDaily, onTutorial }) {
   const { stats, settings, tournament, profile } = useStore();
   const tourLive = tournament && !["champion", "out"].includes(tournament.stage);
   const dailyDone = profile.daily.lastWin === todayKey();
@@ -94,6 +94,16 @@ export function Menu({ go, onEndless, onDaily }) {
         </div>
       </header>
 
+      {!settings.tutorialDone && (
+        <button className="tutorial-banner" onClick={click(onTutorial)}>
+          <span className="tb-icon">🏏</span>
+          <span>
+            <b>New here? Learn to bat in 1 minute</b>
+            <small>4 quick steps: timing, direction, sixes, defence</small>
+          </span>
+          <Icon name="forward" />
+        </button>
+      )}
       <section className="modes five">
         <button className="mode-card amber-card" onClick={click(() => go("teams"))}>
           <div className="mode-icon">
@@ -154,6 +164,9 @@ export function Menu({ go, onEndless, onDaily }) {
         <button className="btn btn-dark" onClick={click(() => go("missions"))}>
           <Icon name="check" className="mint" /> Missions
           {missionsReady > 0 && <span className="dot-badge">{missionsReady}</span>}
+        </button>
+        <button className="btn-icon big" aria-label="How to play" onClick={click(onTutorial)}>
+          <span className="qmark">?</span>
         </button>
         <button className="btn-icon big" aria-label="Stats and settings" onClick={click(() => go("stats"))}>
           <Icon name="chart" className="mint" />
@@ -408,6 +421,12 @@ export function Stats({ go }) {
         <div className="toggle-row">
           <span>Sound</span>
           <button className={`switch ${settings.sound ? "on" : ""}`} onClick={() => store.setSetting("sound", !settings.sound)} aria-label="Toggle sound">
+            <i />
+          </button>
+        </div>
+        <div className="toggle-row">
+          <span>Music</span>
+          <button className={`switch ${settings.music !== false ? "on" : ""}`} onClick={() => store.setSetting("music", settings.music === false)} aria-label="Toggle music">
             <i />
           </button>
         </div>

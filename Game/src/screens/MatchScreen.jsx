@@ -3,7 +3,7 @@ import PitchView from "../components/PitchView";
 import Icon from "../components/Icon";
 import { createDelivery, calloutFor, commentary, seededRng, ZONES, randomField, captainField } from "../game/engine";
 import { levelInfo } from "../game/progression";
-import { sfx } from "../game/audio";
+import { sfx, music } from "../game/audio";
 import { store } from "../game/storage";
 import { useStore } from "../useStore";
 
@@ -46,11 +46,15 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
   );
   const [line, setLine] = useState("Watch the bowler run in…");
   const [status, setStatus] = useState("playing"); // playing | break | over
+  const tutorial = config.mode === "tutorial";
+  const [step, setStep] = useState(0);
+  const [tutorNote, setTutorNote] = useState(null);
+  const [loftMode, setLoftMode] = useState(false);
   const [paused, setPaused] = useState(false);
   const [result, setResult] = useState(null);
 
   const live = useRef({});
-  live.current = { inn, sides, target, power, superNext, status, paused };
+  live.current = { inn, sides, target, power, superNext, status, paused, step };
 
   const side = sides[inn];
   const ballsLeft = config.balls - side.balls;
@@ -64,6 +68,13 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
   const bowlNext = useCallback(() => {
     const L = live.current;
     if (L.status !== "playing") return;
+    if (tutorial) {
+      const d = createDelivery("easy", { bowler: "pace", type: "good", rng: rng.current });
+      d.field = {};
+      setField({});
+      pitch.current?.bowl(d);
+      return;
+    }
     const bowled = L.sides[L.inn].balls;
     const over = Math.floor(bowled / 6);
     const speed = endless ? Math.max(0.55, Math.pow(0.95, over)) : 1;
@@ -84,13 +95,21 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
     const d = createDelivery(config.difficulty, { bowler, superBall: L.superNext, rng: rng.current, speed });
     d.field = fieldRef.current;
     pitch.current?.bowl(d);
-  }, [config.difficulty, endless]);
+  }, [config.difficulty, endless, tutorial]);
 
   // first ball
   useEffect(() => {
     later(bowlNext, 1100);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // background music while playing
+  const musicOn = settings.sound && settings.music !== false;
+  useEffect(() => {
+    if (musicOn && status === "playing" && !paused) music.start();
+    else music.stop();
+    return () => music.stop();
+  }, [musicOn, status, paused]);
 
   // auto-pause when tab hidden
   useEffect(() => {
@@ -105,6 +124,21 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
 
   const onResolve = (res, judged, d) => {
     const L = live.current;
+    if (tutorial) {
+      const cur = TUTORIAL[L.step];
+      if (cur.pass(res, d)) {
+        sfx.power();
+        setTutorNote({ ok: true, text: "Nice! ✓" });
+        if (L.step === TUTORIAL.length - 1) {
+          store.setSetting("tutorialDone", true);
+          setStatus("over");
+          setResult({ tutorial: true });
+        } else {
+          setStep(L.step + 1);
+          later(() => setTutorNote(null), 900);
+        }
+      } else setTutorNote({ ok: false, text: cur.fail(res, d, judged) });
+    }
     history.current.push({ aim: res.aim, shot: res.shot, runs: res.runs });
     const usedSuper = L.superNext;
     const c = calloutFor(res, judged, usedSuper);
@@ -114,11 +148,14 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
       c.sub = combo >= 3 ? `🔥 ON FIRE x${combo}` : `COMBO x${combo}`;
       if (combo >= 3) sfx.power();
     }
+    // spread the screen updates over a few frames so the hit itself stays smooth
     setCallout((p) => ({ ...c, id: p.id + 1 }));
-    if (judged) setTiming({ id: Date.now(), diff: judged.diff, grade: judged.grade });
-    setLine(commentary(res.kind, d));
+    later(() => {
+      if (judged) setTiming({ id: Date.now(), diff: judged.diff, grade: judged.grade });
+      setLine(commentary(res.kind, d));
+    }, 140);
 
-    setSides((prev) => {
+    requestAnimationFrame(() => setSides((prev) => {
       const next = [...prev];
       const s = { ...next[L.inn] };
       s.runs += res.runs;
@@ -136,7 +173,7 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
       } else s.streak = 0;
       next[L.inn] = s;
       return next;
-    });
+    }));
 
     // power meter
     let p = L.power;
@@ -274,7 +311,10 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
         paused={paused || status === "over"}
         hints={settings.hints && config.difficulty !== "hard"}
         look={profile.equipped}
-        timingRing={settings.timingRing !== false && config.difficulty !== "hard"}
+        timingRing={tutorial || (settings.timingRing !== false && config.difficulty !== "hard")}
+        auto={tutorial ? step === 0 : config.difficulty === "easy"}
+        loftMode={loftMode}
+        onToggleLoft={() => setLoftMode((v) => !v)}
         onRelease={onRelease}
         onResolve={onResolve}
         onDone={onDone}
@@ -303,31 +343,19 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
                   {cur.name}
                   {config.opponentName ? ` vs ${config.opponentName}` : ""}
                 </span>
-              </div>
-            </div>
-
-            <div className={`card power ${superNext ? "full" : ""}`}>
-              <Icon name="bolt" size={20} className="amber" />
-              <div className="power-body">
-                <div className="power-top">
-                  <span>{superNext ? "Super ball ready!" : "Power meter"}</span>
-                  <span className="mono gold">{power}%</span>
-                </div>
-                <div className="bar">
-                  <div style={{ width: `${power}%` }} />
+                <div className={`mini-power ${superNext ? "full" : ""}`} title="Power meter: boundaries charge a Super Ball">
+                  <i style={{ width: `${superNext ? 100 : power}%` }} />
                 </div>
               </div>
             </div>
+            {superNext && <div className="super-chip">⚡ SUPER BALL READY</div>}
 
-            {side.combo >= 2 && (
-              <div className={`combo-chip ${side.combo >= 3 ? "fire" : ""}`}>
-                {side.combo >= 3 ? "🔥 ON FIRE" : "COMBO"} x{side.combo}
-              </div>
-            )}
-            {bowlerType && (
-              <div className={`bowler-chip ${bowlerType}`}>{bowlerType === "spin" ? "🌀 SPIN BOWLER" : "⚡ PACE BOWLER"}</div>
-            )}
             <div className="over-dots" aria-label="This over">
+              {bowlerType && (
+                <span className={`bowler-mini ${bowlerType}`} title={bowlerType === "spin" ? "Spin bowler" : "Pace bowler"}>
+                  {bowlerType === "spin" ? "🌀" : "⚡"}
+                </span>
+              )}
               {Array.from({ length: 6 }, (_, i) => {
                 const v = overBalls[i];
                 const cls = v == null ? "next" : v === "W" ? "w" : v === "6" ? "six" : v === "4" ? "four" : v === "•" ? "dot" : "run";
@@ -337,6 +365,7 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
                   </span>
                 );
               })}
+              {side.combo >= 2 && <span className={`combo-mini ${side.combo >= 3 ? "fire" : ""}`}>{side.combo >= 3 ? "🔥" : "x"}{side.combo}</span>}
             </div>
           </div>
 
@@ -361,7 +390,19 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
           </div>
         </div>
 
-        {endless ? (
+        {tutorial ? (
+          <div className="tutor-card">
+            <small>
+              Step {step + 1} of {TUTORIAL.length} · {TUTORIAL[step].title}
+            </small>
+            <b>{IS_TOUCH ? TUTORIAL[step].touch : TUTORIAL[step].keys}</b>
+            {tutorNote && (
+              <span key={tutorNote.text + step} className={tutorNote.ok ? "ok" : "bad"}>
+                {tutorNote.text}
+              </span>
+            )}
+          </div>
+        ) : endless ? (
           <div className="target-mobile always">
             <div className="card target">
               <Icon name="star" size={18} className="amber" />
@@ -408,7 +449,15 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
       <footer className="hud-bottom">
         {timing && <TimingMeter key={timing.id} diff={timing.diff} grade={timing.grade} windows={config.windows} />}
         <p className="commentary">{line}</p>
-        {side.balls < 2 && inn === 0 && <p className="controls-hint">{CONTROLS_HINT}</p>}
+        {!tutorial && !(tutorial ? step === 0 : config.difficulty === "easy") && side.balls < 1 && inn === 0 && <p className="controls-hint">{CONTROLS_HINT}</p>}
+        {!(tutorial ? step === 0 : config.difficulty === "easy") && (
+          <button className={`loft-btn ${loftMode ? "on" : ""}`} onClick={() => (sfx.click(), setLoftMode((v) => !v))}>
+            ⬆ LOFT {loftMode ? "ON" : "OFF"}
+          </button>
+        )}
+        {(tutorial ? step === 0 : config.difficulty === "easy") ? (
+          <div className="easy-bar">⚡ EASY: just tap when the ring turns green — we pick the shot</div>
+        ) : (
         <div className="aim-bar" aria-label="Aim zones">
           {ZONES.map((z) => {
             const f = superNext ? null : field[z];
@@ -420,6 +469,7 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
             );
           })}
         </div>
+        )}
       </footer>
 
       {status === "break" && (
@@ -453,6 +503,12 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
               </button>
             )}
             <div className="toggle-row">
+              <span>Music</span>
+              <button className={`switch ${settings.music !== false ? "on" : ""}`} onClick={() => store.setSetting("music", settings.music === false)} aria-label="Toggle music">
+                <i />
+              </button>
+            </div>
+            <div className="toggle-row">
               <span>Sound</span>
               <button className={`switch ${sound ? "on" : ""}`} onClick={() => store.setSetting("sound", !sound)} aria-label="Toggle sound">
                 <i />
@@ -478,10 +534,44 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
   );
 }
 
+const IS_TOUCH = typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
+
+const contact = (r) => ["six", "four", "runs", "stopped"].includes(r.kind);
+const TUTORIAL = [
+  {
+    title: "TIMING",
+    touch: "Tap anywhere when the ring turns green.",
+    keys: "Press Space when the ring turns green.",
+    pass: contact,
+    fail: (r, d, j) => (j ? (j.early ? "A bit early — wait for green." : "A bit late — tap as it turns green.") : "Tap when the ring is green!"),
+  },
+  {
+    title: "DIRECTION",
+    touch: "Follow the arrow on the ring: tap on that side (left / middle / right).",
+    keys: "Follow the arrow on the ring: press ← ↑ or → to match it.",
+    pass: (r, d) => contact(r) && r.aim === d.zone,
+    fail: (r, d) => (r.aim && r.aim !== d.zone ? `The arrow said ${d.zone.toUpperCase()} — play that way.` : "Hit it with good timing, following the arrow."),
+  },
+  {
+    title: "GO BIG",
+    touch: "Swipe UP (or switch LOFT on) to hit it in the air for a SIX!",
+    keys: "Hold Shift (or press L for LOFT) and hit it in the air for a SIX!",
+    pass: (r) => r.shot === "loft" && (r.kind === "six" || r.kind === "four"),
+    fail: (r) => (r.shot !== "loft" ? "That was along the ground — loft it!" : "Good loft, now time it on the green ring."),
+  },
+  {
+    title: "DEFEND",
+    touch: "Swipe DOWN to block the ball safely.",
+    keys: "Press ↓ to block the ball safely.",
+    pass: (r) => r.shot === "defend" && !r.out,
+    fail: (r) => (r.shot !== "defend" ? "Swipe down / press ↓ to defend." : "Block it as the ring turns green."),
+  },
+];
+
 const CONTROLS_HINT =
-  typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches
-    ? "Tap = ground shot · Swipe ↑ = loft · Swipe ↓ = defend · tap side = direction"
-    : "← ↑ → or A W D = direction · hold Shift = loft · ↓ = defend";
+  IS_TOUCH
+    ? "Tap side = direction · Swipe ↑ or LOFT = six shot · Swipe ↓ = defend"
+    : "← ↑ → = direction · Shift or L = loft · ↓ = defend";
 
 function targetText(need, ballsLeft, status) {
   if (need === 0) return "Target reached!";
@@ -490,6 +580,29 @@ function targetText(need, ballsLeft, status) {
 }
 
 function ResultCard({ result, mode, onAgain, onMenu, onContinue }) {
+  if (result.tutorial)
+    return (
+      <div className="overlay result-overlay">
+        <div className="confetti" aria-hidden="true">
+          {Array.from({ length: 24 }, (_, i) => (
+            <i key={i} style={{ "--i": i }} />
+          ))}
+        </div>
+        <div className="modal result win">
+          <div className="result-icon">
+            <Icon name="check" size={56} />
+          </div>
+          <h2 className="result-title">YOU’RE READY!</h2>
+          <p className="result-sub">Timing, direction, loft and defence — you know it all. Easy mode picks shots for you; Medium and Hard are all you.</p>
+          <button className="btn btn-amber wide" onClick={onContinue}>
+            <Icon name="play" /> Play a match
+          </button>
+          <button className="btn btn-dark wide" onClick={onMenu}>
+            <Icon name="home" /> Menu
+          </button>
+        </div>
+      </div>
+    );
   return (
     <div className="overlay result-overlay">
       {result.won && <div className="confetti" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => <i key={i} style={{ "--i": i }} />)}</div>}

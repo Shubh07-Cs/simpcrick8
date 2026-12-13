@@ -4,7 +4,7 @@ import { defaultProfile, fillMissions, awardMatch } from "./progression";
 const KEY = "simpcrick8_v2";
 
 const defaults = () => ({
-  settings: { sound: true, hints: true, timingRing: true, team: "tigers", opp: "kings", overs: 2, difficulty: "medium" },
+  settings: { sound: true, music: true, hints: true, timingRing: true, tutorialDone: false, team: "tigers", opp: "kings", overs: 2, difficulty: "medium" },
   stats: {
     matches: 0,
     wins: 0,

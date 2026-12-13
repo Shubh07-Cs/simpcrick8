@@ -949,6 +949,7 @@ p {
   display: none;
 }
 .callout {
+  will-change: transform, opacity;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -966,7 +967,7 @@ p {
   border-bottom-width: 5px;
   border-radius: 24px;
   padding: 4px 20px;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
   transform: rotate(-2deg);
 }
 .callout-title {
@@ -2053,4 +2054,238 @@ p {
   padding: 3px 12px;
   text-align: center;
   max-width: calc(100% - 24px);
+}
+
+/* ---------- easy mode, loft button, tutorial ---------- */
+.easy-bar {
+  width: min(420px, calc(100% - 24px));
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 7px 12px;
+  border-radius: 14px;
+  background: rgba(11, 15, 58, 0.82);
+  border: 2px solid var(--mint);
+  color: var(--mint);
+}
+.loft-btn {
+  pointer-events: auto;
+  position: absolute;
+  right: 12px;
+  bottom: 190px;
+  font-family: var(--display);
+  font-weight: 900;
+  font-style: italic;
+  font-size: 15px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: rgba(11, 15, 58, 0.85);
+  color: #fff;
+  border: 2px solid var(--outline);
+  border-bottom-width: 4px;
+}
+.loft-btn.on {
+  background: var(--amber);
+  color: var(--navy);
+  border-color: var(--gold);
+  box-shadow: 0 0 16px rgba(255, 181, 46, 0.6);
+}
+.tutor-card {
+  align-self: center;
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px;
+  border-radius: 20px;
+  background: rgba(11, 15, 58, 0.92);
+  border: 2px solid var(--amber);
+  border-bottom-width: 4px;
+  text-align: center;
+}
+.tutor-card small {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--amber);
+}
+.tutor-card b {
+  font-family: var(--display);
+  font-weight: 900;
+  font-style: italic;
+  font-size: 17px;
+  line-height: 1.2;
+}
+.tutor-card span {
+  font-size: 13px;
+  font-weight: 800;
+  animation: pop 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.tutor-card span.ok {
+  color: var(--mint);
+}
+.tutor-card span.bad {
+  color: #ff9aa8;
+}
+.tutorial-banner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 900px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 20px;
+  background: linear-gradient(90deg, #ffe066, #ffb52e);
+  color: var(--navy);
+  border: 2px solid #fff;
+  border-bottom-width: 5px;
+  text-align: left;
+  animation: pulse 1.6s ease-in-out infinite;
+}
+.tutorial-banner b {
+  display: block;
+  font-family: var(--display);
+  font-weight: 900;
+  font-style: italic;
+  font-size: 16px;
+}
+.tutorial-banner small {
+  font-size: 12px;
+}
+.tutorial-banner > span:nth-child(2) {
+  flex: 1;
+}
+.tb-icon {
+  font-size: 26px;
+}
+.qmark {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 22px;
+  color: var(--gold);
+}
+
+/* ---------- compact HUD ---------- */
+.mini-power {
+  margin-top: 4px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--navy);
+  overflow: hidden;
+  width: 100%;
+}
+.mini-power i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--amber), var(--gold));
+  transition: width 400ms ease-out;
+}
+.mini-power.full i {
+  background: linear-gradient(90deg, var(--gold), #fff, var(--gold));
+}
+.super-chip {
+  align-self: flex-start;
+  font-family: var(--display);
+  font-weight: 900;
+  font-style: italic;
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--amber);
+  color: var(--navy);
+  border: 2px solid var(--gold);
+}
+.bowler-mini {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  background: rgba(11, 15, 58, 0.85);
+  border: 2px solid var(--red);
+  margin-right: 2px;
+}
+.bowler-mini.spin {
+  border-color: var(--purple);
+}
+.combo-mini {
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-weight: 900;
+  font-style: italic;
+  font-size: 13px;
+  background: var(--mint);
+  color: var(--on-mint);
+  margin-left: 2px;
+}
+.combo-mini.fire {
+  background: linear-gradient(90deg, #ff8a00, #e8364f);
+  color: #fff;
+}
+@media (max-width: 420px) {
+  .dot-ball {
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+  }
+  .scorepill {
+    padding: 6px 10px;
+  }
+  .score-big {
+    font-size: 24px;
+  }
+  .badge {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+/* ---------- screen transitions ---------- */
+@keyframes screenIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+.screen,
+.match {
+  animation: screenIn 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.screen .mode-card,
+.screen .team-card,
+.screen .shop-card,
+.screen .stat {
+  animation: screenIn 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.screen .mode-card:nth-child(2),
+.screen .team-card:nth-child(2) {
+  animation-delay: 40ms;
+}
+.screen .mode-card:nth-child(3),
+.screen .team-card:nth-child(3) {
+  animation-delay: 80ms;
+}
+.screen .mode-card:nth-child(4),
+.screen .team-card:nth-child(4) {
+  animation-delay: 120ms;
+}
+.screen .mode-card:nth-child(5),
+.screen .team-card:nth-child(5) {
+  animation-delay: 160ms;
+}
+
+/* timing meter sits under the big pop-up, not over the batter */
+.hud-bottom .timing {
+  position: fixed;
+  left: 50%;
+  top: 57%;
+  transform: translateX(-50%);
 }
