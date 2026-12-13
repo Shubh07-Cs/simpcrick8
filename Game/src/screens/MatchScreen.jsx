@@ -1,0 +1,593 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import PitchView from "../components/PitchView";
+import Icon from "../components/Icon";
+import { createDelivery, calloutFor, commentary, seededRng, ZONES, randomField, captainField } from "../game/engine";
+import { levelInfo } from "../game/progression";
+import { sfx } from "../game/audio";
+import { store } from "../game/storage";
+import { useStore } from "../useStore";
+
+/**
+ * Plays one or two innings.
+ * config = {
+ *   mode: "quick" | "duel",
+ *   difficulty,
+ *   innings: [{ name, short, badge, colors, bowlerColors, target? }],
+ *   opponentName?
+ * }
+ */
+export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
+  const { settings, profile } = useStore();
+  const rng = useRef(config.seed ? seededRng(config.seed) : Math.random);
+  const endless = config.mode === "endless";
+  const pitch = useRef(null);
+  const timers = useRef([]);
+
+  const fresh = () => ({ runs: 0, wkts: 0, balls: 0, log: [], fours: 0, sixes: 0, perfects: 0, streak: 0, bestStreak: 0, gaps: 0, combo: 0 });
+  const [field, setField] = useState({});
+  const [bowlerType, setBowlerType] = useState(null);
+  const fieldRef = useRef({});
+  const history = useRef([]);
+  const bowlerStart = useRef(rng.current() < 0.5 ? 0 : 1);
+  const [timing, setTiming] = useState(null);
+  const [inn, setInn] = useState(0);
+  const [sides, setSides] = useState([fresh(), fresh()]);
+  const [target, setTarget] = useState(config.innings[0].target ?? null);
+  const [power, setPower] = useState(0);
+  const [superNext, setSuperNext] = useState(false);
+  const [callout, setCallout] = useState(
+    config.stageLabel
+      ? { id: 0, title: config.stageLabel.toUpperCase(), tone: "gold", big: false, sub: `vs ${config.opponentName}` }
+      : config.mode === "daily"
+        ? { id: 0, title: "DAILY CHALLENGE", tone: "gold", big: false, sub: `Chase ${config.innings[0].target} · same for everyone today` }
+        : endless
+          ? { id: 0, title: "ENDLESS", tone: "gold", big: false, sub: "Bat until you're out · balls get faster" }
+          : { id: 0, title: "GET READY!", tone: "white", big: false, sub: "Read the ball · pick your shot" },
+  );
+  const [line, setLine] = useState("Watch the bowler run in…");
+  const [status, setStatus] = useState("playing"); // playing | break | over
+  const [paused, setPaused] = useState(false);
+  const [result, setResult] = useState(null);
+
+  const live = useRef({});
+  live.current = { inn, sides, target, power, superNext, status, paused };
+
+  const side = sides[inn];
+  const ballsLeft = config.balls - side.balls;
+  const chasing = target != null && (config.mode !== "duel" || inn === 1);
+  const need = chasing ? Math.max(0, target - side.runs) : null;
+  const pressure = chasing && status === "playing" && need > 0 && ballsLeft > 0 && ballsLeft <= 3 && need / ballsLeft >= 2.5;
+
+  const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  const bowlNext = useCallback(() => {
+    const L = live.current;
+    if (L.status !== "playing") return;
+    const bowled = L.sides[L.inn].balls;
+    const over = Math.floor(bowled / 6);
+    const speed = endless ? Math.max(0.55, Math.pow(0.95, over)) : 1;
+    const bowler = (over + bowlerStart.current) % 2 === 0 ? "pace" : "spin";
+    // new over: new bowler, captain sets the field
+    if (bowled % 6 === 0) {
+      let msg = null;
+      if (bowled === 0) fieldRef.current = randomField(config.difficulty, rng.current);
+      else {
+        const cap = captainField(config.difficulty, history.current.slice(-12), rng.current);
+        fieldRef.current = cap.field;
+        msg = cap.msg;
+      }
+      setField(fieldRef.current);
+      setBowlerType(bowler);
+      if (bowled > 0) setLine(`Over ${over + 1}: ${bowler === "spin" ? "spinner" : "fast bowler"} on.${msg ? ` ${msg}!` : ""}`);
+    }
+    const d = createDelivery(config.difficulty, { bowler, superBall: L.superNext, rng: rng.current, speed });
+    d.field = fieldRef.current;
+    pitch.current?.bowl(d);
+  }, [config.difficulty, endless]);
+
+  // first ball
+  useEffect(() => {
+    later(bowlNext, 1100);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // auto-pause when tab hidden
+  useEffect(() => {
+    const onVis = () => document.hidden && setPaused(true);
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
+
+  const onRelease = () => {
+    if (pressure) sfx.heartbeat();
+  };
+
+  const onResolve = (res, judged, d) => {
+    const L = live.current;
+    history.current.push({ aim: res.aim, shot: res.shot, runs: res.runs });
+    const usedSuper = L.superNext;
+    const c = calloutFor(res, judged, usedSuper);
+    const boundary = res.kind === "six" || res.kind === "four";
+    const combo = boundary ? L.sides[L.inn].combo + 1 : 0;
+    if (combo >= 2) {
+      c.sub = combo >= 3 ? `🔥 ON FIRE x${combo}` : `COMBO x${combo}`;
+      if (combo >= 3) sfx.power();
+    }
+    setCallout((p) => ({ ...c, id: p.id + 1 }));
+    if (judged) setTiming({ id: Date.now(), diff: judged.diff, grade: judged.grade });
+    setLine(commentary(res.kind, d));
+
+    setSides((prev) => {
+      const next = [...prev];
+      const s = { ...next[L.inn] };
+      s.runs += res.runs;
+      s.balls += 1;
+      if (res.out) s.wkts += 1;
+      s.log = [...s.log, res.out ? "W" : res.runs === 0 ? "•" : String(res.runs)];
+      if (res.kind === "six") s.sixes += 1;
+      if (res.kind === "four") s.fours += 1;
+      if (boundary && res.gap) s.gaps += 1;
+      s.combo = combo;
+      if (judged?.grade === "perfect") {
+        s.perfects += 1;
+        s.streak += 1;
+        s.bestStreak = Math.max(s.bestStreak, s.streak);
+      } else s.streak = 0;
+      next[L.inn] = s;
+      return next;
+    });
+
+    // power meter
+    let p = L.power;
+    if (usedSuper) p = 0;
+    if (res.kind === "six") p += 30;
+    else if (res.kind === "four") p += 22;
+    if (judged?.grade === "perfect") p += 5;
+    if (res.out) p = Math.max(0, p - 30);
+    if (!usedSuper && p >= 100) {
+      p = 100;
+      setSuperNext(true);
+      sfx.power();
+    } else if (usedSuper) {
+      setSuperNext(false);
+    }
+    setPower(Math.min(100, p));
+  };
+
+  const onDone = () => {
+    const L = live.current;
+    const s = L.sides[L.inn];
+    const chased = L.target != null && (config.mode !== "duel" || L.inn === 1) && s.runs >= L.target;
+    const closed = s.wkts >= config.wickets || (!endless && s.balls >= config.balls);
+    if (!chased && !closed) {
+      later(bowlNext, 650);
+      return;
+    }
+    // innings over
+    if (config.innings.length > 1 && L.inn === 0) {
+      setTarget(s.runs + 1);
+      setStatus("break");
+      return;
+    }
+    finish(L.sides, L.target);
+  };
+
+  const finish = (allSides, tgt) => {
+    setStatus("over");
+    const s = allSides[live.current.inn];
+    if (config.mode !== "duel") {
+      const won = !endless && s.runs >= tgt;
+      const hadPlayed = store.get().stats.matches > 0;
+      const prevEndless = store.get().profile.endlessBest;
+      const trophy = config.mode === "tour" && config.stage === "final" && won;
+      const { isNewBest, award } = store.recordMatch({
+        mode: config.mode,
+        difficulty: config.difficulty,
+        trophy,
+        my: config.innings[0].name,
+        opp: config.opponentName ?? (endless ? "Endless" : ""),
+        runs: s.runs,
+        wkts: s.wkts,
+        target: tgt,
+        won,
+        sixes: s.sixes,
+        fours: s.fours,
+        perfects: s.perfects,
+        bestStreak: s.bestStreak,
+        gaps: s.gaps,
+      });
+      if (endless) {
+        const best = s.runs > prevEndless;
+        best && prevEndless > 0 ? sfx.win() : sfx.lose();
+        setResult({
+          won: best && prevEndless > 0,
+          title: `SCORE ${s.runs}`,
+          sub: best && prevEndless > 0 ? `New high score! (old best ${prevEndless})` : `High score: ${Math.max(prevEndless, s.runs)} · ${s.balls} balls faced`,
+          stats: s,
+          newBest: best && prevEndless > 0,
+          award,
+        });
+        return;
+      }
+      won ? sfx.win() : sfx.lose();
+      const margin = won ? 1 + (config.balls - s.balls) / config.balls : (tgt - s.runs) / tgt;
+      setResult({
+        won,
+        margin,
+        trophy,
+        title: trophy ? "CHAMPIONS!" : won ? (config.mode === "daily" ? "DAILY DONE!" : "YOU WON!") : "SO CLOSE!",
+        sub: won
+          ? `Chased ${tgt} with ${config.balls - s.balls} ball${config.balls - s.balls === 1 ? "" : "s"} to spare`
+          : `Fell short by ${tgt - s.runs} run${tgt - s.runs === 1 ? "" : "s"}`,
+        stats: s,
+        newBest: hadPlayed && isNewBest && s.runs > 0,
+        award,
+      });
+    } else {
+      const a = allSides[0].runs;
+      const b = allSides[1].runs;
+      const p1 = config.innings[0].name;
+      const p2 = config.innings[1].name;
+      const tie = a === b;
+      const winner = a > b ? p1 : p2;
+      sfx.win();
+      setResult({
+        won: true,
+        title: tie ? "IT'S A TIE!" : `${winner.toUpperCase()} WINS!`,
+        sub: tie
+          ? `Both scored ${a}`
+          : a > b
+            ? `${p1} defended ${a} by ${a - b} run${a - b === 1 ? "" : "s"}`
+            : `${p2} chased ${a + 1} with ${config.balls - allSides[1].balls} balls left`,
+        stats: allSides[1].runs > allSides[0].runs ? allSides[1] : allSides[0],
+        duel: [a, b],
+      });
+    }
+  };
+
+  const startSecondInnings = () => {
+    sfx.click();
+    setInn(1);
+    setPower(0);
+    setSuperNext(false);
+    setStatus("playing");
+    setCallout((p) => ({ id: p.id + 1, title: `${config.innings[1].name.toUpperCase()}`, sub: `NEED ${target} TO WIN`, tone: "gold", big: false }));
+    setLine("Second innings. Chase is on!");
+    history.current = [];
+    live.current.status = "playing";
+    later(bowlNext, 1100);
+  };
+
+  const cur = config.innings[inn];
+  const overStart = Math.floor(Math.max(0, side.balls - 1) / 6) * 6;
+  const overBalls = side.log.slice(overStart, overStart + 6);
+  const sound = settings.sound;
+
+  return (
+    <div className={`match ${pressure ? "pressure" : ""}`}>
+      <PitchView
+        ref={pitch}
+        difficulty={config.difficulty}
+        batter={cur.colors}
+        bowler={cur.bowlerColors}
+        paused={paused || status === "over"}
+        hints={settings.hints && config.difficulty !== "hard"}
+        look={profile.equipped}
+        timingRing={settings.timingRing !== false && config.difficulty !== "hard"}
+        onRelease={onRelease}
+        onResolve={onResolve}
+        onDone={onDone}
+      />
+
+      <header className="hud">
+        <div className="hud-row">
+          <div className="hud-left">
+            <div className="card scorepill">
+              <div
+                className={`badge ${/^[A-Z0-9]+$/.test(cur.badge) ? "txt" : ""}`}
+                style={{ background: cur.colors.primary, borderColor: cur.colors.secondary }}
+              >
+                {cur.badge}
+              </div>
+              <div className="scorepill-text">
+                <div>
+                  <span className="score-big">
+                    {side.runs}/{side.wkts}
+                  </span>
+                  <span className="overs">
+                    Overs {Math.floor(side.balls / 6)}.{side.balls % 6}
+                  </span>
+                </div>
+                <span className="team-name">
+                  {cur.name}
+                  {config.opponentName ? ` vs ${config.opponentName}` : ""}
+                </span>
+              </div>
+            </div>
+
+            <div className={`card power ${superNext ? "full" : ""}`}>
+              <Icon name="bolt" size={20} className="amber" />
+              <div className="power-body">
+                <div className="power-top">
+                  <span>{superNext ? "Super ball ready!" : "Power meter"}</span>
+                  <span className="mono gold">{power}%</span>
+                </div>
+                <div className="bar">
+                  <div style={{ width: `${power}%` }} />
+                </div>
+              </div>
+            </div>
+
+            {side.combo >= 2 && (
+              <div className={`combo-chip ${side.combo >= 3 ? "fire" : ""}`}>
+                {side.combo >= 3 ? "🔥 ON FIRE" : "COMBO"} x{side.combo}
+              </div>
+            )}
+            {bowlerType && (
+              <div className={`bowler-chip ${bowlerType}`}>{bowlerType === "spin" ? "🌀 SPIN BOWLER" : "⚡ PACE BOWLER"}</div>
+            )}
+            <div className="over-dots" aria-label="This over">
+              {Array.from({ length: 6 }, (_, i) => {
+                const v = overBalls[i];
+                const cls = v == null ? "next" : v === "W" ? "w" : v === "6" ? "six" : v === "4" ? "four" : v === "•" ? "dot" : "run";
+                return (
+                  <span key={i} className={`dot-ball ${cls}`}>
+                    {v ?? ""}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+
+          {chasing && (
+            <div className="card target target-desktop">
+              <Icon name="flag" size={20} className="amber" />
+              <span>{targetText(need, ballsLeft, status)}</span>
+            </div>
+          )}
+
+          <div className="hud-buttons">
+            <button
+              className="btn-icon"
+              aria-label={sound ? "Mute" : "Unmute"}
+              onClick={() => store.setSetting("sound", !sound)}
+            >
+              <Icon name={sound ? "volume" : "mute"} />
+            </button>
+            <button className="btn-icon" aria-label="Pause" onClick={() => setPaused(true)}>
+              <Icon name="pause" />
+            </button>
+          </div>
+        </div>
+
+        {endless ? (
+          <div className="target-mobile always">
+            <div className="card target">
+              <Icon name="star" size={18} className="amber" />
+              <span>
+                Best {Math.max(profile.endlessBest, 0)} · Speed Lv {Math.floor(side.balls / 6) + 1} · {config.wickets - side.wkts} wkts left
+              </span>
+            </div>
+          </div>
+        ) : chasing ? (
+          <div className="target-mobile">
+            <div className="card target">
+              <Icon name="flag" size={18} className="amber" />
+              <span>{targetText(need, ballsLeft, status)}</span>
+            </div>
+          </div>
+        ) : (
+          <div className="target-mobile always">
+            <div className="card target">
+              <Icon name="flag" size={18} className="amber" />
+              <span>
+                Setting a target · {ballsLeft} balls left · {config.wickets - side.wkts} wkts
+              </span>
+            </div>
+          </div>
+        )}
+      </header>
+
+      <section className={`callout-wrap ${status !== "playing" || paused ? "hidden" : ""}`} key={callout.id}>
+        <div className="callout">
+          {callout.big && (
+            <svg className="sparkles" viewBox="0 0 220 48" aria-hidden="true">
+              <path d="M28 24 L32 14 L36 24 L46 28 L36 32 L32 42 L28 32 L18 28 Z" fill="#FFE066" />
+              <path d="M188 18 L191 10 L194 18 L202 21 L194 24 L191 32 L188 24 L180 21 Z" fill="#3ED6B5" />
+              <path d="M110 8 L113 1 L116 8 L123 11 L116 14 L113 21 L110 14 L103 11 Z" fill="#FFB52E" />
+            </svg>
+          )}
+          <div className={`callout-box ${callout.big ? "big" : ""}`}>
+            <h1 className={`callout-title tone-${callout.tone}`}>{callout.title}</h1>
+          </div>
+          {callout.sub && <span className="callout-sub">{callout.sub}</span>}
+        </div>
+      </section>
+
+      <footer className="hud-bottom">
+        {timing && <TimingMeter key={timing.id} diff={timing.diff} grade={timing.grade} windows={config.windows} />}
+        <p className="commentary">{line}</p>
+        {side.balls < 2 && inn === 0 && <p className="controls-hint">{CONTROLS_HINT}</p>}
+        <div className="aim-bar" aria-label="Aim zones">
+          {ZONES.map((z) => {
+            const f = superNext ? null : field[z];
+            return (
+              <div key={z} className={`aim-zone ${f ? `guarded ${f}` : "gap"}`}>
+                <b>{z === "left" ? "◀ Left" : z === "right" ? "Right ▶" : "▲ Straight"}</b>
+                <span>{f === "ring" ? "Ring · loft it" : f === "deep" ? "Deep · keep low" : "Gap"}</span>
+              </div>
+            );
+          })}
+        </div>
+      </footer>
+
+      {status === "break" && (
+        <div className="overlay">
+          <div className="modal">
+            <h2 className="modal-title">Innings break</h2>
+            <p className="modal-sub">
+              {config.innings[0].name} scored <b>{sides[0].runs}</b>.
+            </p>
+            <p className="modal-big">
+              {config.innings[1].name} needs <span className="amber">{target}</span> from {config.balls} balls
+            </p>
+            <p className="modal-note">Pass the device!</p>
+            <button className="btn btn-amber wide" onClick={startSecondInnings}>
+              <Icon name="play" /> Start 2nd innings
+            </button>
+          </div>
+        </div>
+      )}
+
+      {paused && status !== "over" && (
+        <div className="overlay">
+          <div className="modal">
+            <h2 className="modal-title big">PAUSED</h2>
+            <button className="btn btn-amber wide" onClick={() => (sfx.click(), setPaused(false))}>
+              <Icon name="play" /> Resume
+            </button>
+            {config.mode !== "tour" && (
+              <button className="btn btn-dark wide" onClick={onRestart}>
+                <Icon name="replay" /> Restart
+              </button>
+            )}
+            <div className="toggle-row">
+              <span>Sound</span>
+              <button className={`switch ${sound ? "on" : ""}`} onClick={() => store.setSetting("sound", !sound)} aria-label="Toggle sound">
+                <i />
+              </button>
+            </div>
+            <button className="btn btn-dark wide" onClick={onExit}>
+              <Icon name="home" /> Quit to menu
+            </button>
+          </div>
+        </div>
+      )}
+
+      {status === "over" && result && (
+        <ResultCard
+          result={result}
+          mode={config.mode}
+          onAgain={onRestart}
+          onMenu={config.mode === "tour" ? () => onContinue?.(result.won, result.margin) : onExit}
+          onContinue={() => onContinue?.(result.won, result.margin)}
+        />
+      )}
+    </div>
+  );
+}
+
+const CONTROLS_HINT =
+  typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches
+    ? "Tap = ground shot · Swipe ↑ = loft · Swipe ↓ = defend · tap side = direction"
+    : "← ↑ → or A W D = direction · hold Shift = loft · ↓ = defend";
+
+function targetText(need, ballsLeft, status) {
+  if (need === 0) return "Target reached!";
+  if (status === "over") return `Needed ${need}`;
+  return `Need ${need} from ${ballsLeft} ball${ballsLeft === 1 ? "" : "s"}`;
+}
+
+function ResultCard({ result, mode, onAgain, onMenu, onContinue }) {
+  return (
+    <div className="overlay result-overlay">
+      {result.won && <div className="confetti" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => <i key={i} style={{ "--i": i }} />)}</div>}
+      <div className={`modal result ${result.won ? "win" : "loss"}`}>
+        {result.newBest && <div className="ribbon">NEW BEST!</div>}
+        <div className="result-icon">{result.won ? <Icon name="trophy" size={56} /> : <BrokenStumps />}</div>
+        <h2 className="result-title">{result.title}</h2>
+        <p className="result-sub">{result.sub}</p>
+        {mode === "duel" && result.duel && (
+          <p className="result-duel">
+            {result.duel[0]} <span>vs</span> {result.duel[1]}
+          </p>
+        )}
+        {mode !== "duel" && (
+          <div className="result-stats">
+            <div>
+              <b>{result.stats.sixes}</b>
+              <span>Sixes</span>
+            </div>
+            <div>
+              <b>{result.stats.fours}</b>
+              <span>Fours</span>
+            </div>
+            <div>
+              <b>{result.stats.perfects}</b>
+              <span>Perfect hits</span>
+            </div>
+          </div>
+        )}
+        {result.award && <Rewards award={result.award} />}
+        {mode === "tour" ? (
+          <button className="btn btn-amber wide" onClick={onContinue}>
+            <Icon name="trophy" /> Continue tournament
+          </button>
+        ) : (
+          <button className="btn btn-amber wide" onClick={onAgain}>
+            <Icon name="replay" /> Play again
+          </button>
+        )}
+        <button className="btn btn-dark wide" onClick={onMenu}>
+          <Icon name="home" /> Menu
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function BrokenStumps() {
+  return (
+    <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+      <rect x="12" y="18" width="7" height="32" rx="3" fill="#FFE066" transform="rotate(-14 15 50)" />
+      <rect x="25" y="18" width="7" height="32" rx="3" fill="#FFE066" />
+      <rect x="38" y="18" width="7" height="32" rx="3" fill="#FFE066" transform="rotate(18 41 50)" />
+      <rect x="8" y="6" width="14" height="5" rx="2" fill="#FFB52E" transform="rotate(-30 15 8)" />
+      <rect x="34" y="4" width="14" height="5" rx="2" fill="#FFB52E" transform="rotate(40 41 6)" />
+    </svg>
+  );
+}
+
+function TimingMeter({ diff, grade }) {
+  // -200ms (early) .. +200ms (late)
+  const pos = Math.max(-1, Math.min(1, diff / 200));
+  const ms = Math.round(Math.abs(diff));
+  const label = grade === "perfect" ? "PERFECT" : `${ms} ms ${diff < 0 ? "early" : "late"}`;
+  return (
+    <div className={`timing ${grade}`}>
+      <div className="timing-bar">
+        <i className="timing-sweet" />
+        <i className="timing-mark" style={{ left: `${50 + pos * 50}%` }} />
+      </div>
+      <span>{label}</span>
+    </div>
+  );
+}
+
+function Rewards({ award }) {
+  const { profile } = useStore();
+  const info = levelInfo(profile.xp);
+  return (
+    <div className="rewards">
+      <div className="rewards-top">
+        <span className="coin-pill">
+          <i className="coin" /> +{award.coins}
+        </span>
+        <span className="xp-pill">+{award.xp} XP</span>
+        {award.levelUp && <span className="lvl-pill">LEVEL {award.levelUp}!</span>}
+      </div>
+      <div className="xp-line">
+        <span>Lv {info.level}</span>
+        <div className="bar">
+          <div style={{ width: `${(info.into / info.need) * 100}%` }} />
+        </div>
+      </div>
+      {award.missionsDone.map((m) => (
+        <div key={m.id} className="mission-done">
+          <Icon name="check" size={16} /> {m.text} <b>+{m.reward}</b>
+        </div>
+      ))}
+    </div>
+  );
+}

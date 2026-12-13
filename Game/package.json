@@ -1,7 +1,7 @@
 {
-  "name": "game",
+  "name": "simpcrick8",
   "private": true,
-  "version": "0.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,11 +10,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "framer-motion": "^12.4.7",
-    "lucide-react": "^0.475.0",
+    "@fontsource/commissioner": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "react-router-dom": "^7.2.0"
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.19.0",
