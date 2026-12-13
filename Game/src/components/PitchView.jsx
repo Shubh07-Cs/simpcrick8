@@ -1,13 +1,14 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
-import { judge, resolveShot, timingMultiplier, ballLineAt, lengthOf, DIFFICULTY } from "../game/engine";
+import { judge, resolveShot, timingMultiplier, ballLineAt, lengthOf, autoShot, DIFFICULTY } from "../game/engine";
 import { THEMES, BATS, TRAILS, byId } from "../game/shop";
 import { sfx } from "../game/audio";
+import { drawBatter, drawBowler } from "./characters";
 
 // ---- Layout (logical units, based on the 390 x 844 Stitch gameplay design) ----
 const H = 844;
 const FAR_Y = 348;
 const RELEASE_Y = 380;
-const ZONE_Y = 636;
+const ZONE_Y = 690; // where bat meets ball: just in front of the batter
 const STUMPS_Y = 728;
 const U_STUMPS = Math.pow((STUMPS_Y - 4 - RELEASE_Y) / (ZONE_Y - RELEASE_Y), 1 / 1.35);
 const SWIPE_PX = 26; // finger movement that turns a tap into a swipe
@@ -45,12 +46,12 @@ function guideZone(d, u) {
 }
 
 const PitchView = forwardRef(function PitchView(
-  { difficulty, batter, bowler, paused, hints, onRelease, onResolve, onDone, look, timingRing },
+  { difficulty, batter, bowler, paused, hints, onRelease, onResolve, onDone, look, timingRing, auto, loftMode, onToggleLoft },
   ref,
 ) {
   const canvasRef = useRef(null);
   const props = useRef({});
-  props.current = { difficulty, batter, bowler, paused, hints, onRelease, onResolve, onDone, look, timingRing };
+  props.current = { difficulty, batter, bowler, paused, hints, onRelease, onResolve, onDone, look, timingRing, auto, loftMode, onToggleLoft };
 
   const S = useRef({
     clock: 0,
@@ -74,8 +75,9 @@ const PitchView = forwardRef(function PitchView(
     label: null,
     lastBallPos: null,
     pending: null,
+    puffs: [],
+    flash: null,
     shotType: "ground",
-    hitStop: 0,
     slowUntil: 0,
     turnFlash: null,
   });
@@ -85,6 +87,8 @@ const PitchView = forwardRef(function PitchView(
     const s = S.current;
     s.pending = null;
     if (s.phase !== "flight" || s.tapped) return;
+    // Easy mode: you only time it, the game picks direction and shot
+    if (props.current.auto && shot !== "defend") ({ aim, shot } = autoShot(s.delivery));
     s.tapped = true;
     s.aim = aim;
     s.shotType = shot;
@@ -116,6 +120,11 @@ const PitchView = forwardRef(function PitchView(
       }
       return;
     }
+    // Easy mode needs no swipe, so commit straight away
+    if (props.current.auto) {
+      commit(aim, "ground", s.clock);
+      return;
+    }
     s.pending = { aim, y, at: s.clock };
   };
   const move = (y) => {
@@ -125,9 +134,10 @@ const PitchView = forwardRef(function PitchView(
     if (y - p.y < -SWIPE_PX) commit(p.aim, "loft", p.at);
     else if (y - p.y > SWIPE_PX) commit("straight", "defend", p.at);
   };
+  const tapShot = () => (props.current.loftMode ? "loft" : "ground");
   const release = () => {
     const p = S.current.pending;
-    if (p) commit(p.aim, "ground", p.at);
+    if (p) commit(p.aim, tapShot(), p.at);
   };
 
   const fireResolve = () => {
@@ -137,11 +147,11 @@ const PitchView = forwardRef(function PitchView(
     const k = s.result.kind;
     if (k === "six") {
       sfx.hit(1.2);
-      sfx.cheer(2);
+      setTimeout(() => sfx.cheer(2), 90);
       s.excite = 1.4;
     } else if (k === "four") {
       sfx.hit(1);
-      sfx.cheer(1);
+      setTimeout(() => sfx.cheer(1), 90);
       s.excite = 1;
     } else if (k === "runs") {
       sfx.hit(s.result.dab ? 0.3 : 0.6);
@@ -163,6 +173,7 @@ const PitchView = forwardRef(function PitchView(
       sfx.wicket();
       s.excite = 0.9;
     }
+    if (s.result.out) s.outAt = s.clock;
     props.current.onResolve?.(s.result, s.judged, s.delivery);
   };
 
@@ -189,16 +200,15 @@ const PitchView = forwardRef(function PitchView(
     else shot = { to: { x: cx + 62, y: 770 }, lift: 90, dur: 700, endScale: 1.1, caught: true };
     s.shot = { ...shot, kind, from, start: s.clock };
     s.phase = "shot";
+    if (kind !== "blocked") s.flash = { x: from.x, y: from.y - from.h * from.sc, at: s.clock, big: kind === "six" || kind === "four" };
     const now = performance.now();
     if (kind === "six") {
       s.shake = 14;
-      s.hitStop = now + 90;
-      s.slowUntil = now + 90 + 480;
+      s.slowUntil = now + 480;
       burst(s, from.x, from.y - from.h * from.sc, 22, ["#FFE066", "#FFFFFF"], 4);
     } else if (kind === "four") {
       s.shake = 7;
-      s.hitStop = now + 60;
-      s.slowUntil = now + 60 + 260;
+      s.slowUntil = now + 260;
       burst(s, from.x, from.y - from.h * from.sc, 10, ["#FFFFFF"], 3);
     }
   };
@@ -242,7 +252,12 @@ const PitchView = forwardRef(function PitchView(
       if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) return;
       const c = e.code;
       let aim = null;
-      let shot = e.shiftKey ? "loft" : "ground";
+      if (c === "KeyL") {
+        props.current.onToggleLoft?.();
+        e.preventDefault();
+        return;
+      }
+      let shot = e.shiftKey || props.current.loftMode ? "loft" : "ground";
       if (c === "ArrowLeft" || c === "KeyA") aim = "left";
       else if (c === "ArrowRight" || c === "KeyD") aim = "right";
       else if (["Space", "Enter", "ArrowUp", "KeyW"].includes(c)) aim = "straight";
@@ -295,8 +310,7 @@ const PitchView = forwardRef(function PitchView(
       last = now;
       const s = S.current;
       // hit-stop and slow motion on big hits
-      if (now < s.hitStop) dt = 0;
-      else if (now < s.slowUntil) dt *= 0.35;
+      if (now < s.slowUntil) dt *= 0.35;
       if (!props.current.paused) {
         s.clock += dt;
         update(s, dt);
@@ -326,7 +340,7 @@ const PitchView = forwardRef(function PitchView(
 
     const d = s.delivery;
     // a tap that never became a swipe
-    if (s.pending && s.clock - s.pending.at > GESTURE_MS) commit(s.pending.aim, "ground", s.pending.at);
+    if (s.pending && s.clock - s.pending.at > GESTURE_MS) commit(s.pending.aim, tapShot(), s.pending.at);
 
     if (s.phase === "runup" && s.clock - s.t0 >= d.runup) {
       s.phase = "flight";
@@ -334,7 +348,7 @@ const PitchView = forwardRef(function PitchView(
       sfx.bowl();
       if (d.superBall) s.label = { text: "SUPER BALL!", at: s.clock };
       else if (p.hints) {
-        const disguised = d.type === "googly" && p.difficulty !== "easy";
+        const disguised = d.type === "googly" && p.difficulty === "hard";
         s.label = { text: disguised ? "Leg-break?" : d.name, at: s.clock };
       }
       p.onRelease?.(d);
@@ -344,6 +358,7 @@ const PitchView = forwardRef(function PitchView(
       const u = (s.clock - s.release) / d.travel;
       if (!s.bounced && d.bounceAt <= 1 && u >= d.bounceAt) {
         s.bounced = true;
+        s.puffs.push({ x: ballX(s.cx, d, u), y: groundY(u), at: s.clock, sc: depthScale(groundY(u)) });
         sfx.bounce();
         burst(s, ballX(s.cx, d, u), groundY(u), 5, ["#C49354", "#B98749"], 1.2, 0.0006);
       }
@@ -383,6 +398,22 @@ const PitchView = forwardRef(function PitchView(
       const k = (s.clock - sh.start) / sh.dur;
       if (sh.kind === "six" && k > 0.82 && !sh.confetti) {
         sh.confetti = true;
+        // camera flashes around the stands
+        for (let i = 0; i < 26; i++) {
+          s.particles.push({
+            x: Math.random() * s.cx * 2,
+            y: 236 + Math.random() * 30,
+            vx: 0,
+            vy: 0,
+            g: 0,
+            life: 150 + Math.random() * 500,
+            max: 400,
+            color: "#FFFFFF",
+            size: 2 + Math.random() * 2.5,
+            rot: 0,
+            vr: 0,
+          });
+        }
         burst(s, sh.to.x, sh.to.y, 40, CONFETTI, 3.5, 0.0012, true);
       }
       if (k >= 1) {
@@ -457,15 +488,43 @@ function draw(g, view, s, p) {
   s.cx = cx;
   const t = s.clock;
 
-  g.save();
-  if (s.shake > 0) g.translate((Math.random() - 0.5) * s.shake, (Math.random() - 0.5) * s.shake);
-
   const look = p.look ?? {};
   const theme = byId(THEMES, look.theme);
   const bat = byId(BATS, look.bat);
   const trail = byId(TRAILS, look.trail);
-  drawStadium(g, lw, cx, t, s.excite, theme);
-  drawField(g, lw, cx, H, theme);
+
+  // static scenery is drawn once into cached layers (much lighter, esp. in Firefox)
+  const key = `${g.canvas.width}x${g.canvas.height}|${theme.id}|${crop}`;
+  if (!bgCache || bgCache.key !== key) {
+    const layer = (fn) => {
+      const c = document.createElement("canvas");
+      c.width = g.canvas.width;
+      c.height = g.canvas.height;
+      const lg = c.getContext("2d");
+      lg.setTransform(dpr * scale, 0, 0, dpr * scale, 0, -crop * dpr * scale);
+      fn(lg);
+      return c;
+    };
+    bgCache = {
+      key,
+      back: layer((lg) => drawStadium(lg, lw, cx, 0, 0, theme, "back")),
+      front: layer((lg) => {
+        drawStadium(lg, lw, cx, 0, 0, theme, "front");
+        drawField(lg, lw, cx, H, theme);
+      }),
+    };
+  }
+  const sx = s.shake > 0 ? (Math.random() - 0.5) * s.shake : 0;
+  const sy = s.shake > 0 ? (Math.random() - 0.5) * s.shake : 0;
+  const px = dpr * scale;
+  g.setTransform(1, 0, 0, 1, sx * px, sy * px);
+  g.drawImage(bgCache.back, 0, 0);
+  g.setTransform(px, 0, 0, px, sx * px, (sy - crop) * px);
+  drawStadium(g, lw, cx, t, s.excite, theme, "crowd");
+  g.setTransform(1, 0, 0, 1, sx * px, sy * px);
+  g.drawImage(bgCache.front, 0, 0);
+  g.setTransform(px, 0, 0, px, sx * px, (sy - crop) * px);
+  g.save();
 
   const d = s.delivery;
   // ring glow grows as the ball comes in
@@ -476,10 +535,8 @@ function draw(g, view, s, p) {
   }
   drawFarStumps(g, cx);
   drawFielders(g, cx, s, t, p.bowler);
-  drawBowler(g, cx, s, p.bowler);
+  drawBowler(g, cx, s, p.bowler, depthScale);
   drawHitZone(g, cx, t, ringHeat, d?.superBall && s.phase !== "idle");
-  if (d) drawReadAids(g, cx, s, t, p.difficulty);
-  if (d && p.timingRing) drawTimingRing(g, cx, s, t, p.difficulty);
 
   // ball in flight (behind the batter only after passing him)
   let ballPos = null;
@@ -503,9 +560,46 @@ function draw(g, view, s, p) {
   if (ballPos && ballPos.u < 1.12) drawBallNow();
   drawNearStumps(g, cx, s, t);
   drawBatter(g, cx, s, t, p.batter, bat);
+  if (d) drawReadAids(g, cx, s, t, p.difficulty);
+  if (d && p.timingRing) drawTimingRing(g, cx, s, t, p.difficulty);
   if (ballPos && ballPos.u >= 1.12) drawBallNow();
 
   if (s.shot) drawShotBall(g, s, t, trail);
+
+  // bounce dust puffs
+  s.puffs = (s.puffs ?? []).filter((q) => t - q.at < 450);
+  for (const q of s.puffs) {
+    const k = (t - q.at) / 450;
+    g.globalAlpha = 0.5 * (1 - k);
+    g.fillStyle = "#D8B27A";
+    g.beginPath();
+    g.ellipse(q.x, q.y, (8 + k * 26) * q.sc, (3 + k * 8) * q.sc, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+  // bat-on-ball flash
+  if (s.flash && t - s.flash.at < 180) {
+    const k = (t - s.flash.at) / 180;
+    const R = (s.flash.big ? 34 : 20) * (0.5 + k);
+    g.save();
+    g.translate(s.flash.x, s.flash.y);
+    g.globalAlpha = 1 - k;
+    g.strokeStyle = "#FFFFFF";
+    g.lineWidth = 3;
+    g.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.3;
+      g.moveTo(Math.cos(a) * R * 0.4, Math.sin(a) * R * 0.4);
+      g.lineTo(Math.cos(a) * R, Math.sin(a) * R);
+    }
+    g.stroke();
+    g.fillStyle = "rgba(255,255,220,0.8)";
+    g.beginPath();
+    g.arc(0, 0, R * 0.35, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+    g.globalAlpha = 1;
+  }
 
   // particles
   for (const q of s.particles) {
@@ -546,7 +640,11 @@ function draw(g, view, s, p) {
   g.restore();
 }
 
-function drawStadium(g, lw, cx, t, excite, theme) {
+let bgCache = null;
+
+function drawStadium(g, lw, cx, t, excite, theme, part) {
+  if (part === "crowd") return drawCrowd(g, lw, cx, t, excite, theme);
+  if (part === "front") return drawCushion(g, lw, cx, theme);
   const sky = g.createLinearGradient(0, 0, 0, 295);
   sky.addColorStop(0, theme.sky[0]);
   sky.addColorStop(1, theme.sky[1]);
@@ -568,17 +666,6 @@ function drawStadium(g, lw, cx, t, excite, theme) {
     g.arc(sx, 120, 70, 0, Math.PI * 2);
     g.fill();
   }
-  if (theme.neon) {
-    g.lineWidth = 3;
-    for (let i = 0; i < 3; i++) {
-      g.strokeStyle = ["rgba(62,214,181,0.5)", "rgba(124,58,237,0.6)", "rgba(232,54,79,0.45)"][i];
-      g.beginPath();
-      g.moveTo(0, 190 + i * 9);
-      g.quadraticCurveTo(cx, 160 + i * 9 + Math.sin(t / 400 + i) * 6, lw, 190 + i * 9);
-      g.stroke();
-    }
-  }
-
   // floodlights
   for (const fx of theme.lights ? [cx - 157, cx + 157, cx - 330, cx + 330] : []) {
     if (fx < -40 || fx > lw + 40) continue;
@@ -618,22 +705,40 @@ function drawStadium(g, lw, cx, t, excite, theme) {
   curve(224, 296);
   g.fillStyle = theme.stands[1];
   g.fill();
+}
 
-  // crowd
+function drawCrowd(g, lw, cx, t, excite, theme) {
+  if (theme.neon) {
+    g.lineWidth = 3;
+    for (let i = 0; i < 3; i++) {
+      g.strokeStyle = ["rgba(62,214,181,0.5)", "rgba(124,58,237,0.6)", "rgba(232,54,79,0.45)"][i];
+      g.beginPath();
+      g.moveTo(0, 190 + i * 9);
+      g.quadraticCurveTo(cx, 160 + i * 9 + Math.sin(t / 400 + i) * 6, lw, 190 + i * 9);
+      g.stroke();
+    }
+  }
+  // one path per colour instead of one per person
   const amp = 1.5 + excite * 7;
+  const paths = CROWD_COLORS.map(() => new Path2D());
   for (let row = 0; row < 2; row++) {
     const baseY = row === 0 ? 246 : 259;
+    const rad = row ? 8 : 7.5;
     for (let i = 0, x = (row ? 26 : 18) - ((cx - 195) % 18 + 18) % 18; x < lw + 10; i++, x += row ? 20 : 18) {
       const dx = (x - cx) / (lw / 2);
       const y = baseY + dx * dx * 8 + Math.sin(t / (110 - excite * 30) + i * 1.7 + row) * amp * (0.4 + ((i * 7) % 5) / 5);
-      g.fillStyle = CROWD_COLORS[(i * 3 + row * 2) % CROWD_COLORS.length];
-      g.beginPath();
-      g.arc(x, y, row ? 8 : 7.5, 0, Math.PI * 2);
-      g.fill();
+      const path = paths[(i * 3 + row * 2) % CROWD_COLORS.length];
+      path.moveTo(x + rad, y);
+      path.arc(x, y, rad, 0, Math.PI * 2);
     }
   }
+  paths.forEach((path, i) => {
+    g.fillStyle = CROWD_COLORS[i];
+    g.fill(path);
+  });
+}
 
-  // boundary cushion
+function drawCushion(g, lw, cx, theme) {
   g.beginPath();
   g.moveTo(0, 278 + 14);
   g.quadraticCurveTo(cx, 262, lw, 278 + 14);
@@ -719,100 +824,17 @@ function drawFarStumps(g, cx) {
   g.restore();
 }
 
-function drawBowler(g, cx, s, colors) {
-  const t = s.clock;
-  let y = 336;
-  let x = cx + 23;
-  let k = 1; // 0..1 run-up progress
-  let running = false;
-  let armAngle = -0.9; // radians, arm raised
-  if (s.phase === "runup") {
-    const spin = s.delivery?.bowler === "spin";
-    k = clamp((t - s.t0) / (s.delivery?.runup ?? 950));
-    running = true;
-    y = lerp(spin ? 318 : 292, 336, easeOut(k));
-    x = cx + lerp(spin ? 30 : 40, 23, k);
-    if (k > 0.72) armAngle = lerp(2.2, -0.9 + Math.PI * 2, (k - 0.72) / 0.28);
-    else armAngle = 2.2;
-  } else if (s.phase === "flight" && t - s.release < 300) {
-    armAngle = lerp(-0.9, 1.6, clamp((t - s.release) / 300));
-  } else if (s.phase === "flight") {
-    armAngle = 1.6;
-  }
-  const sc = depthScale(y + 40) * 1.6;
-  g.save();
-  g.translate(x, y);
-  g.scale(sc, sc);
-  g.globalAlpha = 0.28;
-  g.fillStyle = "#0B0F3A";
-  g.beginPath();
-  g.ellipse(0, 40, 14, 5, 0, 0, Math.PI * 2);
-  g.fill();
-  g.globalAlpha = 1;
-  const stride = running ? Math.sin(t / 55) * 7 : 3;
-  g.strokeStyle = "#FFFFFF";
-  g.lineCap = "round";
-  g.lineWidth = 5;
-  g.beginPath();
-  g.moveTo(-4, 24);
-  g.lineTo(-6 - stride, 38);
-  g.moveTo(4, 24);
-  g.lineTo(6 + stride, 38);
-  g.stroke();
-  rr(g, -10, 6, 20, 20, 7);
-  g.fillStyle = colors.primary;
-  g.fill();
-  g.strokeStyle = "#0B0F3A";
-  g.lineWidth = 2;
-  g.stroke();
-  g.fillStyle = colors.secondary;
-  g.fillRect(-9, 13, 18, 4);
-  // bowling arm
-  g.save();
-  g.translate(8, 10);
-  g.rotate(armAngle);
-  g.strokeStyle = "#F6C89F";
-  g.lineWidth = 4.5;
-  g.beginPath();
-  g.moveTo(0, 0);
-  g.lineTo(0, -16);
-  g.stroke();
-  const holding = s.phase === "runup" || s.phase === "idle";
-  if (holding) {
-    g.fillStyle = s.delivery?.superBall && s.phase === "runup" ? "#FFE066" : "#E8364F";
-    g.beginPath();
-    g.arc(0, -18, 4.5, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = "#fff";
-    g.lineWidth = 1.2;
-    g.stroke();
-  }
-  g.restore();
-  g.beginPath();
-  g.arc(0, -2, 9, 0, Math.PI * 2);
-  g.fillStyle = "#F6C89F";
-  g.fill();
-  g.strokeStyle = "#0B0F3A";
-  g.lineWidth = 2;
-  g.stroke();
-  g.beginPath();
-  g.moveTo(-9, -4);
-  g.quadraticCurveTo(0, -14, 9, -4);
-  g.closePath();
-  g.fillStyle = colors.primary;
-  g.fill();
-  g.lineWidth = 1.5;
-  g.stroke();
-  g.restore();
-}
-
 function drawHitZone(g, cx, t, heat, gold) {
   const pulse = 1 + Math.sin(t / 143) * 0.035 + heat * 0.08;
   g.save();
   g.translate(cx, ZONE_Y);
   g.scale(pulse, pulse);
-  g.shadowColor = gold ? "rgba(255,224,102,1)" : "rgba(255,181,46,0.85)";
-  g.shadowBlur = 12 + heat * 18 + (gold ? 10 : 0);
+  // cheap glow: a wide, soft stroke under the ring
+  g.beginPath();
+  g.ellipse(0, 0, 50, 22, 0, 0, Math.PI * 2);
+  g.strokeStyle = gold ? "rgba(255,224,102,0.35)" : `rgba(255,181,46,${0.18 + heat * 0.3})`;
+  g.lineWidth = 14 + heat * 10 + (gold ? 6 : 0);
+  g.stroke();
   const fill = g.createRadialGradient(0, 0, 2, 0, 0, 50);
   fill.addColorStop(0, `rgba(255,224,102,${0.35 + heat * 0.3})`);
   fill.addColorStop(0.75, "rgba(255,181,46,0.18)");
@@ -824,7 +846,6 @@ function drawHitZone(g, cx, t, heat, gold) {
   g.strokeStyle = gold ? "#FFE066" : "#FFB52E";
   g.lineWidth = 5;
   g.stroke();
-  g.shadowBlur = 0;
   g.setLineDash([6, 5]);
   g.lineDashOffset = -t / 40;
   g.strokeStyle = "#FFE066";
@@ -838,11 +859,12 @@ function drawHitZone(g, cx, t, heat, gold) {
 
 function drawBall(g, x, y, h, sc, superBall, s, trail) {
   const r = 12 * sc;
-  // shadow
-  g.globalAlpha = 0.3;
+  // shadow: smaller and fainter the higher the ball is
+  const hk = 1 / (1 + h * 0.012);
+  g.globalAlpha = 0.32 * hk;
   g.fillStyle = "#0B0F3A";
   g.beginPath();
-  g.ellipse(x, y, r * 1.1, r * 0.45, 0, 0, Math.PI * 2);
+  g.ellipse(x, y, r * 1.2 * hk, r * 0.5 * hk, 0, 0, Math.PI * 2);
   g.fill();
   g.globalAlpha = 1;
   const by = y - h * sc;
@@ -857,27 +879,38 @@ function drawBall(g, x, y, h, sc, superBall, s, trail) {
     g.fill();
   });
   g.globalAlpha = 1;
-  drawBallBody(g, x, by, r, superBall);
+  drawBallBody(g, x, by, r, superBall, s.clock / (s.delivery?.bowler === "spin" ? 22 : 40));
 }
 
-function drawBallBody(g, x, y, r, superBall) {
+function drawBallBody(g, x, y, r, superBall, rot = 0) {
   if (superBall) {
-    g.shadowColor = "#FFE066";
-    g.shadowBlur = 16;
+    // cheap halo
+    g.fillStyle = "rgba(255,224,102,0.28)";
+    g.beginPath();
+    g.arc(x, y, r * 2, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "rgba(255,224,102,0.35)";
+    g.beginPath();
+    g.arc(x, y, r * 1.45, 0, Math.PI * 2);
+    g.fill();
   }
   g.fillStyle = superBall ? "#FFB52E" : "#E8364F";
   g.beginPath();
   g.arc(x, y, r, 0, Math.PI * 2);
   g.fill();
-  g.shadowBlur = 0;
   g.strokeStyle = "#FFFFFF";
   g.lineWidth = Math.max(1, r / 5);
   g.stroke();
+  // seam, rotating so the ball visibly spins
+  g.save();
+  g.translate(x, y);
+  g.rotate(rot);
   g.strokeStyle = "#FFE066";
-  g.lineWidth = Math.max(0.8, r / 7);
+  g.lineWidth = Math.max(0.8, r / 6);
   g.beginPath();
-  g.arc(x - r * 0.9, y + r * 0.2, r * 0.95, -0.9, 0.6);
+  g.ellipse(0, 0, r * 0.35, r * 0.92, 0, 0, Math.PI * 2);
   g.stroke();
+  g.restore();
 }
 
 function drawShotBall(g, s, t, trail) {
@@ -911,7 +944,7 @@ function drawShotBall(g, s, t, trail) {
   g.ellipse(x, gy, r, r * 0.4, 0, 0, Math.PI * 2);
   g.fill();
   g.globalAlpha = 1;
-  drawBallBody(g, x, gy - lift, r, s.delivery?.superBall);
+  drawBallBody(g, x, gy - lift, r, s.delivery?.superBall, t / 25);
   if (sh.caught && k > 0.9) {
     // keeper's gloves
     g.fillStyle = "#FFB52E";
@@ -956,143 +989,6 @@ function drawNearStumps(g, cx, s, t) {
     g.stroke();
     g.restore();
   });
-  g.restore();
-}
-
-function drawBatter(g, cx, s, t, colors, bat) {
-  const swingK = clamp((t - s.swingT) / (s.shotType === "loft" ? 420 : 340));
-  const swinging = swingK < 1;
-  g.save();
-  g.translate(cx - 41, 670);
-  g.globalAlpha = 0.35;
-  g.fillStyle = "#0B0F3A";
-  g.beginPath();
-  g.ellipse(14, 96, 30, 10, 0, 0, Math.PI * 2);
-  g.fill();
-  g.globalAlpha = 1;
-  g.strokeStyle = "#0B0F3A";
-  // pads
-  g.lineWidth = 2.5;
-  for (const x of [-4, 16]) {
-    rr(g, x, 54, 15, 38, 6);
-    g.fillStyle = "#FFFFFF";
-    g.fill();
-    g.stroke();
-  }
-  g.lineWidth = 2;
-  for (const x of [3, 24]) {
-    g.beginPath();
-    g.ellipse(x, 93, 9, 5, 0, 0, Math.PI * 2);
-    g.fillStyle = colors.primary;
-    g.fill();
-    g.stroke();
-  }
-  // jersey
-  g.lineWidth = 2.5;
-  g.beginPath();
-  g.moveTo(-8, 16);
-  g.quadraticCurveTo(14, 8, 36, 16);
-  g.lineTo(32, 58);
-  g.lineTo(-4, 58);
-  g.closePath();
-  g.fillStyle = colors.primary;
-  g.fill();
-  g.stroke();
-  g.fillStyle = colors.secondary;
-  g.beginPath();
-  g.moveTo(2, 22);
-  g.lineTo(26, 22);
-  g.lineTo(24, 34);
-  g.lineTo(4, 34);
-  g.fill();
-  g.fillStyle = "#FFFFFF";
-  g.font = "italic 900 14px Nunito, sans-serif";
-  g.textAlign = "center";
-  g.textBaseline = "alphabetic";
-  g.fillText("8", 14, 50);
-  g.textAlign = "left";
-  // helmet
-  g.beginPath();
-  g.arc(14, -2, 18, 0, Math.PI * 2);
-  g.fillStyle = colors.primary;
-  g.fill();
-  g.stroke();
-  g.beginPath();
-  g.moveTo(-3, -4);
-  g.quadraticCurveTo(14, -18, 31, -4);
-  g.fillStyle = colors.secondary;
-  g.fill();
-  g.lineWidth = 2;
-  g.stroke();
-  // bat (swings on tap)
-  let ang = 0;
-  let ox = 0;
-  let oy = 0;
-  const defend = s.shotType === "defend";
-  const loft = s.shotType === "loft";
-  // where the swing finishes depends on the aim; lofted shots finish high
-  const end = (s.aim === "left" ? 1.85 : s.aim === "right" ? 0.55 : 1.25) + (loft ? 0.45 : 0);
-  if (swinging && defend) {
-    // short forward push, bat straight
-    const k = swingK < 0.3 ? swingK / 0.3 : swingK < 0.8 ? 1 : 1 - (swingK - 0.8) / 0.2;
-    ang = lerp(0, -0.42, k);
-    ox = lerp(0, 8, k);
-    oy = lerp(0, -2, k);
-  } else if (swinging) {
-    if (swingK < 0.35) {
-      const k = swingK / 0.35;
-      ang = lerp(0, -0.84, k);
-      ox = lerp(0, -8, k);
-      oy = lerp(0, -10, k);
-    } else if (swingK < 0.75) {
-      const k = (swingK - 0.35) / 0.4;
-      ang = lerp(-0.84, end, easeOut(k));
-      ox = lerp(-8, 6, k);
-      oy = lerp(-10, loft ? -30 : -14, k);
-    } else {
-      const k = (swingK - 0.75) / 0.25;
-      ang = lerp(end, 0, k);
-      ox = lerp(6, 0, k);
-      oy = lerp(loft ? -30 : -14, 0, k);
-    }
-  } else if (s.phase === "flight" && !s.tapped && s.delivery && (t - s.release) / s.delivery.travel > 1.0 && !s.delivery.onStumps) {
-    // leaving the ball: bat lifted out of the way
-    ang = -1.1;
-    ox = -6;
-    oy = -18;
-  }
-  g.save();
-  g.translate(28 + ox, 30 + oy);
-  g.rotate(ang + 0.42);
-  rr(g, 6, -8, 7, 22, 3);
-  g.fillStyle = bat.grip;
-  g.fill();
-  if (bat.glow) {
-    g.shadowColor = "rgba(255,224,102,0.9)";
-    g.shadowBlur = 14 + Math.sin(t / 200) * 5;
-  }
-  rr(g, 2, 12, 15, 52, 5);
-  g.fillStyle = bat.body;
-  g.fill();
-  g.shadowBlur = 0;
-  g.strokeStyle = bat.edge;
-  g.lineWidth = 2.5;
-  g.stroke();
-  g.strokeStyle = bat.stripe;
-  g.lineWidth = 3;
-  g.beginPath();
-  g.moveTo(9.5, 16);
-  g.lineTo(9.5, 58);
-  g.stroke();
-  g.restore();
-  // gloves
-  g.beginPath();
-  g.arc(32 + ox, 30 + oy, 8, 0, Math.PI * 2);
-  g.fillStyle = "#FFB52E";
-  g.fill();
-  g.strokeStyle = "#0B0F3A";
-  g.lineWidth = 2;
-  g.stroke();
   g.restore();
 }
 
@@ -1320,14 +1216,17 @@ function drawTimingRing(g, cx, s, t, difficulty) {
   g.globalAlpha = 0.35 + 0.65 * (1 - k);
   g.lineWidth = inGreat ? 5 : 3;
   g.strokeStyle = inPerfect ? "#FFE066" : inGreat ? "#3ED6B5" : "#FFFFFF";
-  if (inGreat) {
-    g.shadowColor = inPerfect ? "#FFE066" : "#3ED6B5";
-    g.shadowBlur = 16;
-  }
   g.beginPath();
   g.ellipse(0, 0, 50 * scale, 22 * scale, 0, 0, Math.PI * 2);
+  if (inGreat) {
+    const keep = g.lineWidth;
+    g.lineWidth = 14;
+    g.strokeStyle = inPerfect ? "rgba(255,224,102,0.35)" : "rgba(62,214,181,0.35)";
+    g.stroke();
+    g.lineWidth = keep;
+    g.strokeStyle = inPerfect ? "#FFE066" : "#3ED6B5";
+  }
   g.stroke();
-  g.shadowBlur = 0;
   g.globalAlpha = 1;
   if (inGreat) {
     g.font = "900 italic 18px Nunito, sans-serif";

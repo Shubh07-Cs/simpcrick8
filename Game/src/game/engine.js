@@ -5,7 +5,7 @@ export const DIFFICULTY = {
     label: "Easy",
     travel: [1050, 1300],
     windows: { perfect: 48, great: 132, good: 175, edge: 225 },
-    runRate: [2.9, 3.3],
+    runRate: [2.0, 2.2], // ~12-13 runs off 6 balls: very chaseable
     extraWicket: 1,
     fielders: 1,
     guideFrom: 0, // line guide shows from release
@@ -114,11 +114,11 @@ export function lengthOf(d) {
  * The ball's sideways path: release (startX) → pitch (pitchLine) → batter (line).
  * Swing bends it in the air, spin changes direction after the bounce.
  */
-export function createDelivery(difficultyKey, { bowler = "pace", superBall = false, rng = Math.random, speed = 1 } = {}) {
+export function createDelivery(difficultyKey, { bowler = "pace", superBall = false, rng = Math.random, speed = 1, type: forcedType } = {}) {
   const r = (a, b) => a + rng() * (b - a);
   const anyZone = () => [r(-22, -12), r(-7, 7), r(12, 22)][Math.floor(rng() * 3)];
   const d = DIFFICULTY[difficultyKey];
-  const type = pick(bowler === "spin" ? SPIN_MIX : PACE_MIX, rng);
+  const type = forcedType ?? pick(bowler === "spin" ? SPIN_MIX : PACE_MIX, rng);
 
   let travel = r(d.travel[0], d.travel[1]) * speed;
   let bounceAt = r(0.5, 0.62);
@@ -205,7 +205,9 @@ export function createDelivery(difficultyKey, { bowler = "pace", superBall = fal
   }
 
   const zone = zoneOf(line);
-  const preZone = zoneOf(pitchLine + (type === "inswing" || type === "outswing" ? 0 : 0));
+  // Easy & Medium: the guide never changes its mind, so it shows the final direction from the start.
+  // Only Hard keeps the late swing/turn surprise.
+  const preZone = difficultyKey === "hard" ? zoneOf(pitchLine) : zone;
   return {
     type,
     bowler,
@@ -238,6 +240,14 @@ export function ballLineAt(d, u) {
   }
   const k = (u - ub) / Math.max(0.05, 1 - ub);
   return d.pitchLine + (d.line - d.pitchLine) * k;
+}
+
+/** Easy mode: the game picks the best direction and shot for you. */
+export function autoShot(d) {
+  const fielder = d.superBall ? null : d.field?.[d.zone];
+  const len = lengthOf(d);
+  const shot = len === "yorker" || fielder === "deep" ? "ground" : "loft";
+  return { aim: d.zone, shot };
 }
 
 /** Grade a tap. diff = tapTime - arrivalTime (ms, negative = early). mult widens the windows. */
