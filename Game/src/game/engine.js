@@ -471,7 +471,35 @@ const LINES = {
   left: ["Left alone.", "Watched it go by."],
 };
 
-export const commentary = (kind, d) => {
+export function shotNameFor(res) {
+  if (!res?.aim || res.shot === "defend" || res.shot === "none") return null;
+  const loft = res.shot === "loft";
+  const boundary = res.kind === "six" || res.kind === "four";
+  if (res.aim === "left") {
+    return loft
+      ? { name: "On-Drive", line: boundary ? "Lifted over Mid-wicket!" : "Lofted toward Mid-wicket!" }
+      : { name: "Pull Shot", line: boundary ? "Smashing through Mid-wicket!" : "Whipped through Mid-wicket!" };
+  }
+  if (res.aim === "right") {
+    return loft
+      ? { name: "Off-Drive", line: boundary ? "Sliced over Cover!" : "Lifted toward Cover!" }
+      : { name: "Cover Drive", line: boundary ? "Elegant shot to cover!" : "Pushed cleanly through Cover!" };
+  }
+  return loft
+    ? { name: "Straight Drive", line: boundary ? "Lofted down the ground!" : "Lifted back past the bowler!" }
+    : { name: "Straight Drive", line: boundary ? "Driven down the ground!" : "Punched straight down the pitch!" };
+}
+
+export const commentary = (kindOrRes, d) => {
+  const isRes = typeof kindOrRes === "object" && kindOrRes !== null;
+  const kind = isRes ? kindOrRes.kind : kindOrRes;
+  if (isRes && ["six", "four", "runs", "stopped"].includes(kind) && !kindOrRes.dab) {
+    const info = shotNameFor(kindOrRes);
+    if (info) {
+      if (kind === "stopped") return `${info.name} — Great stop in the field!`;
+      return `${info.name} — ${info.line}`;
+    }
+  }
   const list = LINES[kind] ?? [""];
   const line = list[Math.floor(Math.random() * list.length)];
   return d?.name ? `${d.name.replace(/!$/, "")} — ${line}` : line;

@@ -198,7 +198,7 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
     setCallout((p) => ({ ...c, id: p.id + 1 }));
     later(() => {
       if (judged) setTiming({ id: Date.now(), diff: judged.diff / (judged.mult ?? 1), grade: judged.grade, why: timingWhy(res, judged) });
-      setLine(commentary(res.kind, d));
+      setLine(commentary(res, d));
     }, 140);
 
     requestAnimationFrame(() => setSides((prev) => {
@@ -538,7 +538,15 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
         <p className="commentary">{line}</p>
         {!tutorial && !(tutorial ? step === 0 : config.difficulty === "easy") && side.balls < 1 && inn === 0 && <p className="controls-hint">{CONTROLS_HINT}</p>}
         {!(tutorial ? step === 0 : config.difficulty === "easy") && (
-          <button className={`loft-btn ${loftMode ? "on" : ""}`} onClick={() => (sfx.click(), setLoftMode((v) => !v))}>
+          <button
+            type="button"
+            className={`loft-btn ${loftMode ? "on" : ""}`}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              sfx.click();
+              setLoftMode((v) => !v);
+            }}
+          >
             ⬆ LOFT {loftMode ? "ON" : "OFF"}
           </button>
         )}
@@ -549,10 +557,25 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
           {ZONES.map((z) => {
             const f = superNext ? null : field[z];
             return (
-              <div key={z} className={`aim-zone ${f ? `guarded ${f}` : "gap"}`}>
+              <button
+                key={z}
+                type="button"
+                className={`aim-zone ${f ? `guarded ${f}` : "gap"}`}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  e.currentTarget.setPointerCapture?.(e.pointerId);
+                  pitch.current?.press(z, e.clientY);
+                }}
+                onPointerMove={(e) => pitch.current?.move(e.clientY)}
+                onPointerUp={(e) => {
+                  e.currentTarget.blur();
+                  pitch.current?.release();
+                }}
+                onPointerCancel={() => pitch.current?.release()}
+              >
                 <b>{z === "left" ? "◀ Left" : z === "right" ? "Right ▶" : "▲ Straight"}</b>
                 <span>{f === "ring" ? "Ring · loft it" : f === "deep" ? "Deep · keep low" : "Gap"}</span>
-              </div>
+              </button>
             );
           })}
         </div>

@@ -84,11 +84,115 @@ export default function LoadoutPreview({ look, colors }) {
       sky.addColorStop(1, theme.sky[1]);
       g.fillStyle = sky;
       g.fillRect(0, 0, W, 120);
+      if (theme.stars) {
+        g.fillStyle = "rgba(255,255,255,0.8)";
+        for (let i = 0; i < 24; i++) {
+          g.beginPath();
+          g.arc((i * 53.7) % W, (i * 23.3) % 85, i % 3 === 0 ? 1.3 : 0.8, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
       if (theme.sun) {
         g.fillStyle = "rgba(255,244,194,0.9)";
         g.beginPath();
         g.arc(W * 0.8, 34, 16, 0, Math.PI * 2);
         g.fill();
+      }
+      if (theme.arch === "space") {
+        g.fillStyle = "#9BE7FF";
+        g.beginPath();
+        g.arc(82, 36, 12, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = "#FFE066";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.ellipse(82, 36, 22, 5, -0.3, 0, Math.PI * 2);
+        g.stroke();
+      } else if (theme.arch === "peaks") {
+        g.fillStyle = "rgba(225,240,255,0.45)";
+        g.beginPath();
+        g.moveTo(0, 96);
+        for (const [px, py] of [[38, 48], [86, 86], [140, 38], [198, 84], [250, 44], [308, 86], [360, 56]]) g.lineTo(px, py);
+        g.lineTo(W, 96);
+        g.closePath();
+        g.fill();
+      } else if (theme.arch === "dunes") {
+        g.fillStyle = "rgba(229,169,82,0.85)";
+        g.beginPath();
+        g.moveTo(0, 96);
+        g.quadraticCurveTo(95, 56, 190, 86);
+        g.quadraticCurveTo(285, 62, W, 94);
+        g.lineTo(W, 100);
+        g.lineTo(0, 100);
+        g.fill();
+      } else if (theme.arch === "skyline") {
+        g.fillStyle = "#0F1536";
+        for (const [bx, bw, bh] of [[12, 24, 52], [42, 20, 66], [70, 22, 42], [268, 22, 48], [296, 26, 68], [328, 22, 44]]) {
+          g.fillRect(bx, 96 - bh, bw, bh);
+        }
+      } else if (theme.arch === "pavilion") {
+        g.fillStyle = "#F5F7FC";
+        g.strokeStyle = "#0B0F3A";
+        g.lineWidth = 1.5;
+        for (const px of [58, W - 58]) {
+          g.beginPath();
+          g.moveTo(px - 24, 94);
+          g.lineTo(px, 70);
+          g.lineTo(px + 24, 94);
+          g.closePath();
+          g.fill();
+          g.stroke();
+        }
+      } else if (theme.arch === "arches") {
+        g.fillStyle = "#A95E42";
+        for (let x = 14; x < W - 14; x += 28) {
+          g.beginPath();
+          g.roundRect(x, 76, 16, 20, [8, 8, 0, 0]);
+          g.fill();
+        }
+      } else if (theme.arch === "coastal" || theme.arch === "beach") {
+        if (theme.arch === "beach") {
+          g.fillStyle = "#18C6E8";
+          g.fillRect(0, 84, W, 12);
+        }
+        g.strokeStyle = "#164A2C";
+        g.lineWidth = 3;
+        for (const [px, lean] of [[42, 1], [W - 42, -1]]) {
+          g.beginPath();
+          g.moveTo(px, 95);
+          g.quadraticCurveTo(px + lean * 8, 72, px + lean * 4, 52);
+          g.stroke();
+          for (const [dx, dy] of [[-14, -4], [14, -3], [-10, 6], [12, 6]]) {
+            g.beginPath();
+            g.moveTo(px + lean * 4, 52);
+            g.lineTo(px + lean * 4 + dx, 52 + dy);
+            g.stroke();
+          }
+        }
+      } else if (theme.arch === "pagoda") {
+        g.fillStyle = "#2A1238";
+        for (const px of [54, W - 54]) {
+          g.beginPath();
+          g.moveTo(px - 26, 94);
+          g.quadraticCurveTo(px, 72, px + 26, 94);
+          g.fill();
+        }
+      } else if (theme.arch === "palace") {
+        g.fillStyle = "#FFE066";
+        for (const px of [56, W - 56]) {
+          g.beginPath();
+          g.moveTo(px - 16, 94);
+          g.quadraticCurveTo(px, 58, px + 16, 94);
+          g.fill();
+        }
+      }
+      if (theme.arch === "dome" || theme.arch === "space") {
+        g.strokeStyle = theme.trim ?? "#3ED6B5";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(0, 96);
+        g.quadraticCurveTo(W / 2, 16, W, 96);
+        g.stroke();
       }
       if (theme.lights)
         for (const x of [40, W - 40]) {
@@ -118,11 +222,43 @@ export default function LoadoutPreview({ look, colors }) {
           g.fill();
         }
       }
+      if (theme.petals) {
+        g.fillStyle = "rgba(255,195,215,0.9)";
+        for (let i = 0; i < 22; i++) {
+          const px = (i * 53 + t * 0.02 + Math.sin(t / 600 + i) * 12) % W;
+          const py = (i * 29 + t * 0.025) % 210;
+          g.beginPath();
+          g.ellipse(px, py, 2.3, 1.3, i + t / 400, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
       g.fillStyle = theme.cushion;
       g.fillRect(0, 122, W, 6);
+      if (theme.trim) {
+        g.fillStyle = theme.trim;
+        g.fillRect(0, 121, W, 2);
+      }
       for (let i = 0; i < 8; i++) {
         g.fillStyle = theme.grass[i % 2];
         g.fillRect(0, 128 + i * 16, W, 16);
+      }
+      if (theme.apron) {
+        g.fillStyle = theme.apron;
+        g.fillRect(0, 128, W, 8);
+      }
+      if (theme.turfPattern === "checks") {
+        g.fillStyle = theme.grass[1];
+        g.globalAlpha = 0.3;
+        for (let x = 20; x < W; x += 64) g.fillRect(x, 128, 32, H - 128);
+        g.globalAlpha = 1;
+      } else if (theme.turfPattern === "radial") {
+        g.strokeStyle = theme.grass[1];
+        g.lineWidth = 10;
+        g.globalAlpha = 0.35;
+        g.beginPath();
+        g.ellipse(W / 2, 185, 115, 50, 0, 0, Math.PI * 2);
+        g.stroke();
+        g.globalAlpha = 1;
       }
       // pitch
       g.fillStyle = "#D8A96A";

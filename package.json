@@ -1,4 +1,15 @@
 {
+  "name": "simpcrick8-workspace",
+  "private": true,
+  "workspaces": [
+    "Game"
+  ],
+  "scripts": {
+    "dev": "sh -c 'exec npm --prefix Game run dev'",
+    "build": "npm --prefix Game run build",
+    "lint": "npm --prefix Game run lint",
+    "preview": "npm --prefix Game run preview"
+  },
   "dependencies": {
     "vite": "^6.1.1"
   }

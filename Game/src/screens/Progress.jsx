@@ -96,13 +96,83 @@ function Preview({ kind, item }) {
         </linearGradient>
       </defs>
       <rect width="90" height="34" fill={`url(#sky-${item.id})`} />
-      {item.sun && <circle cx="66" cy="16" r="8" fill="#FFF4C2" />}
-      {item.lights && [14, 76].map((x) => <rect key={x} x={x - 5} y="6" width="10" height="5" rx="2" fill="#FFE066" />)}
-      {item.snow && [8, 22, 40, 57, 70, 84].map((x, i) => <circle key={x} cx={x} cy={8 + ((i * 7) % 20)} r="1.6" fill="#fff" />)}
+      {item.stars &&
+        [
+          [10, 6],
+          [26, 11],
+          [44, 5],
+          [60, 10],
+          [78, 7],
+        ].map(([x, y]) => <circle key={x} cx={x} cy={y} r="1.1" fill="#FFFFFF" opacity="0.85" />)}
+      {item.sun && <circle cx="68" cy="14" r="7.5" fill="#FFF4C2" />}
+      {item.arch === "space" && (
+        <g>
+          <circle cx="23" cy="14" r="5" fill="#9BE7FF" opacity="0.8" />
+          <ellipse cx="23" cy="14" rx="9" ry="2.2" transform="rotate(-18 23 14)" fill="none" stroke="#FFE066" strokeWidth="1.2" />
+        </g>
+      )}
+      {item.arch === "peaks" && <polygon points="0,28 16,13 30,26 48,10 66,26 80,14 90,28" fill="#E6F2FF" opacity="0.7" />}
+      {item.arch === "dunes" && <path d="M0 28 Q22 17 45 25 T90 22 L90 30 L0 30 Z" fill="#E5A952" opacity="0.85" />}
+      {item.arch === "skyline" && (
+        <g fill="#0E1330">
+          <rect x="6" y="13" width="10" height="16" />
+          <rect x="19" y="8" width="9" height="21" />
+          <rect x="62" y="10" width="11" height="19" />
+          <rect x="75" y="15" width="9" height="14" />
+        </g>
+      )}
+      {item.arch === "pavilion" && (
+        <g fill="#F6F7FB" stroke="#0B0F3A" strokeWidth="1">
+          <polygon points="10,27 20,17 30,27" />
+          <rect x="41" y="14" width="8" height="13" />
+          <polygon points="40,14 45,8 50,14" fill="#E8364F" />
+          <polygon points="60,27 70,17 80,27" />
+        </g>
+      )}
+      {item.arch === "arches" && (
+        <g fill="#A95E42">
+          {[8, 22, 60, 74].map((x) => (
+            <path key={x} d={`M${x} 28 L${x} 20 A4 4 0 0 1 ${x + 8} 20 L${x + 8} 28 Z`} />
+          ))}
+        </g>
+      )}
+      {(item.arch === "coastal" || item.arch === "beach") && (
+        <g>
+          {item.arch === "beach" && <rect y="23" width="90" height="5" fill="#18C6E8" />}
+          <path d="M14 28 Q16 20 15 16 M15 16 L9 14 M15 16 L21 15 M75 28 Q73 20 74 16 M74 16 L68 15 M74 16 L80 14" stroke="#165B33" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+        </g>
+      )}
+      {item.arch === "pagoda" && (
+        <g fill="#2A1238">
+          <path d="M8 26 L18 19 L28 26 Z" />
+          <path d="M62 26 L72 19 L82 26 Z" />
+          <circle cx="24" cy="24" r="4" fill="#FFB7C5" opacity="0.8" />
+          <circle cx="66" cy="24" r="4" fill="#FFB7C5" opacity="0.8" />
+        </g>
+      )}
+      {item.arch === "palace" && (
+        <g fill="#FFE066">
+          <path d="M12 27 Q18 14 24 27 Z" />
+          <path d="M66 27 Q72 14 78 27 Z" />
+        </g>
+      )}
+      {(item.arch === "dome" || item.arch === "space") && <path d="M2 28 Q45 4 88 28" fill="none" stroke={item.trim ?? "#3ED6B5"} strokeWidth="1.8" opacity="0.85" />}
+      {item.lights && [14, 76].map((x) => <rect key={x} x={x - 5} y="6" width="10" height="4.5" rx="2" fill="#FFE066" />)}
+      {item.snow && [8, 22, 40, 57, 70, 84].map((x, i) => <circle key={x} cx={x} cy={8 + ((i * 7) % 20)} r="1.5" fill="#fff" />)}
+      {item.petals && [12, 31, 51, 68, 82].map((x, i) => <ellipse key={x} cx={x} cy={9 + ((i * 8) % 18)} rx="2" ry="1.2" transform={`rotate(25 ${x} 12)`} fill="#FFD1DC" />)}
       <rect y="26" width="90" height="8" fill={item.stands[1]} />
-      <rect y="34" width="90" height="26" fill={item.grass[0]} />
-      <rect y="42" width="90" height="7" fill={item.grass[1]} />
-      <polygon points="40,34 50,34 58,60 32,60" fill="#D8A96A" />
+      <rect y="33" width="90" height="2" fill={item.cushion} />
+      <rect y="35" width="90" height="25" fill={item.grass[0]} />
+      {item.apron && <rect y="35" width="90" height="4" fill={item.apron} />}
+      {item.turfPattern === "radial" ? (
+        <ellipse cx="45" cy="48" rx="30" ry="11" fill="none" stroke={item.grass[1]} strokeWidth="4" opacity="0.7" />
+      ) : (
+        <>
+          <rect y="42" width="90" height="7" fill={item.grass[1]} />
+          {item.turfPattern === "checks" && [8, 26, 44, 62, 78].map((x) => <rect key={x} x={x} y="35" width="9" height="25" fill={item.grass[1]} opacity="0.35" />)}
+        </>
+      )}
+      <polygon points="40,35 50,35 58,60 32,60" fill="#D8A96A" />
     </svg>
   );
 }
