@@ -6,7 +6,7 @@ import { DIFFICULTY } from "../game/engine";
 import { store } from "../game/storage";
 import { sfx } from "../game/audio";
 import { useStore } from "../useStore";
-import { StadiumBackdrop, TeamBadge, MatchOptions } from "./Screens";
+import { TeamBadge, MatchOptions, SetupShell, TeamTabs, TeamCard } from "./Screens";
 
 const click = (fn) => () => {
   sfx.click();
@@ -19,54 +19,43 @@ export function TourSetup({ go, onStart }) {
   const [tab, setTab] = useState(me.country ? "countries" : "clubs");
   const list = tab === "clubs" ? CLUBS : COUNTRIES;
   return (
-    <div className="screen select">
-      <StadiumBackdrop />
-      <header className="screen-head">
-        <button className="btn-icon" aria-label="Back" onClick={click(() => go("menu"))}>
-          <Icon name="back" />
+    <SetupShell
+      title="Tournament"
+      sub={`Group of 4 → top 2 reach the semi-final → win the final to lift the trophy. You will face ${tab === "clubs" ? "clubs" : "countries"}.`}
+      onBack={() => go("menu")}
+      side={<MatchOptions settings={settings} />}
+      action={
+        <button className="cs-go" disabled={!list.some((t) => t.id === me.id)} onClick={click(onStart)}>
+          <Icon name="trophy" size={22} /> Start Tournament
         </button>
-        <h1>Tournament</h1>
-      </header>
-      <p className="screen-sub">
-        Group of 4 → top 2 reach the semi-final → win the final to lift the trophy. You will face {tab === "clubs" ? "clubs" : "countries"}.
-      </p>
-      <div className="pick-head">
-        <h2 className="section-label inline">Choose your team</h2>
-        <div className="tabs">
-          <button className={tab === "clubs" ? "on" : ""} onClick={click(() => setTab("clubs"))}>
-            Clubs
-          </button>
-          <button className={tab === "countries" ? "on" : ""} onClick={click(() => setTab("countries"))}>
-            Countries
-          </button>
-        </div>
+      }
+    >
+      <div className="cs-stages">
+        <span className="cs-stage sky">
+          <b>League</b>
+          <small>Group of 4</small>
+        </span>
+        <Icon name="forward" size={22} />
+        <span className="cs-stage purple">
+          <b>Semi-final</b>
+          <small>Top 2 advance</small>
+        </span>
+        <Icon name="forward" size={22} />
+        <span className="cs-stage amber">
+          <b>Final</b>
+          <small>Lift the trophy</small>
+        </span>
       </div>
-      <div className="team-grid">
+      <div className="cs-pick-head">
+        <h2 className="cs-label">Choose your team</h2>
+        <TeamTabs tab={tab} setTab={setTab} />
+      </div>
+      <div className="cs-grid">
         {list.map((t) => (
-          <button key={t.id} className={`team-card ${me.id === t.id ? "on" : ""}`} onClick={click(() => store.setSetting("team", t.id))}>
-            <TeamBadge team={t} />
-            <span className="team-card-name">{t.name}</span>
-            <span className="swatches">
-              <i style={{ background: t.primary }} />
-              <i style={{ background: t.secondary }} />
-            </span>
-            {me.id === t.id && (
-              <span className="tick">
-                <Icon name="check" size={16} />
-              </span>
-            )}
-          </button>
+          <TeamCard key={t.id} team={t} on={me.id === t.id} onClick={() => store.setSetting("team", t.id)} />
         ))}
       </div>
-      <MatchOptions settings={settings} />
-      <button
-        className="btn btn-amber play"
-        disabled={!list.some((t) => t.id === me.id)}
-        onClick={click(onStart)}
-      >
-        <Icon name="trophy" /> START TOURNAMENT
-      </button>
-    </div>
+    </SetupShell>
   );
 }
 
@@ -81,8 +70,7 @@ export function TourHub({ go, onPlay, onNew }) {
   const reached = t.stage === "out" ? Math.max(0, Math.min(2, t.played.length - 3)) : stageIdx;
 
   return (
-    <div className="screen select">
-      <StadiumBackdrop />
+    <div className="screen cm comic">
       <header className="screen-head">
         <button className="btn-icon" aria-label="Back" onClick={click(() => go("menu"))}>
           <Icon name="back" />

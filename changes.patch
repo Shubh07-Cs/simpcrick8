@@ -1,0 +1,2696 @@
+diff --git a/Game/src/components/LoadoutPreview.jsx b/Game/src/components/LoadoutPreview.jsx
+index 52b148a..d06adf8 100644
+--- a/Game/src/components/LoadoutPreview.jsx
++++ b/Game/src/components/LoadoutPreview.jsx
+@@ -84,12 +84,116 @@ export default function LoadoutPreview({ look, colors }) {
+       sky.addColorStop(1, theme.sky[1]);
+       g.fillStyle = sky;
+       g.fillRect(0, 0, W, 120);
++      if (theme.stars) {
++        g.fillStyle = "rgba(255,255,255,0.8)";
++        for (let i = 0; i < 24; i++) {
++          g.beginPath();
++          g.arc((i * 53.7) % W, (i * 23.3) % 85, i % 3 === 0 ? 1.3 : 0.8, 0, Math.PI * 2);
++          g.fill();
++        }
++      }
+       if (theme.sun) {
+         g.fillStyle = "rgba(255,244,194,0.9)";
+         g.beginPath();
+         g.arc(W * 0.8, 34, 16, 0, Math.PI * 2);
+         g.fill();
+       }
++      if (theme.arch === "space") {
++        g.fillStyle = "#9BE7FF";
++        g.beginPath();
++        g.arc(82, 36, 12, 0, Math.PI * 2);
++        g.fill();
++        g.strokeStyle = "#FFE066";
++        g.lineWidth = 2;
++        g.beginPath();
++        g.ellipse(82, 36, 22, 5, -0.3, 0, Math.PI * 2);
++        g.stroke();
++      } else if (theme.arch === "peaks") {
++        g.fillStyle = "rgba(225,240,255,0.45)";
++        g.beginPath();
++        g.moveTo(0, 96);
++        for (const [px, py] of [[38, 48], [86, 86], [140, 38], [198, 84], [250, 44], [308, 86], [360, 56]]) g.lineTo(px, py);
++        g.lineTo(W, 96);
++        g.closePath();
++        g.fill();
++      } else if (theme.arch === "dunes") {
++        g.fillStyle = "rgba(229,169,82,0.85)";
++        g.beginPath();
++        g.moveTo(0, 96);
++        g.quadraticCurveTo(95, 56, 190, 86);
++        g.quadraticCurveTo(285, 62, W, 94);
++        g.lineTo(W, 100);
++        g.lineTo(0, 100);
++        g.fill();
++      } else if (theme.arch === "skyline") {
++        g.fillStyle = "#0F1536";
++        for (const [bx, bw, bh] of [[12, 24, 52], [42, 20, 66], [70, 22, 42], [268, 22, 48], [296, 26, 68], [328, 22, 44]]) {
++          g.fillRect(bx, 96 - bh, bw, bh);
++        }
++      } else if (theme.arch === "pavilion") {
++        g.fillStyle = "#F5F7FC";
++        g.strokeStyle = "#0B0F3A";
++        g.lineWidth = 1.5;
++        for (const px of [58, W - 58]) {
++          g.beginPath();
++          g.moveTo(px - 24, 94);
++          g.lineTo(px, 70);
++          g.lineTo(px + 24, 94);
++          g.closePath();
++          g.fill();
++          g.stroke();
++        }
++      } else if (theme.arch === "arches") {
++        g.fillStyle = "#A95E42";
++        for (let x = 14; x < W - 14; x += 28) {
++          g.beginPath();
++          g.roundRect(x, 76, 16, 20, [8, 8, 0, 0]);
++          g.fill();
++        }
++      } else if (theme.arch === "coastal" || theme.arch === "beach") {
++        if (theme.arch === "beach") {
++          g.fillStyle = "#18C6E8";
++          g.fillRect(0, 84, W, 12);
++        }
++        g.strokeStyle = "#164A2C";
++        g.lineWidth = 3;
++        for (const [px, lean] of [[42, 1], [W - 42, -1]]) {
++          g.beginPath();
++          g.moveTo(px, 95);
++          g.quadraticCurveTo(px + lean * 8, 72, px + lean * 4, 52);
++          g.stroke();
++          for (const [dx, dy] of [[-14, -4], [14, -3], [-10, 6], [12, 6]]) {
++            g.beginPath();
++            g.moveTo(px + lean * 4, 52);
++            g.lineTo(px + lean * 4 + dx, 52 + dy);
++            g.stroke();
++          }
++        }
++      } else if (theme.arch === "pagoda") {
++        g.fillStyle = "#2A1238";
++        for (const px of [54, W - 54]) {
++          g.beginPath();
++          g.moveTo(px - 26, 94);
++          g.quadraticCurveTo(px, 72, px + 26, 94);
++          g.fill();
++        }
++      } else if (theme.arch === "palace") {
++        g.fillStyle = "#FFE066";
++        for (const px of [56, W - 56]) {
++          g.beginPath();
++          g.moveTo(px - 16, 94);
++          g.quadraticCurveTo(px, 58, px + 16, 94);
++          g.fill();
++        }
++      }
++      if (theme.arch === "dome" || theme.arch === "space") {
++        g.strokeStyle = theme.trim ?? "#3ED6B5";
++        g.lineWidth = 2;
++        g.beginPath();
++        g.moveTo(0, 96);
++        g.quadraticCurveTo(W / 2, 16, W, 96);
++        g.stroke();
++      }
+       if (theme.lights)
+         for (const x of [40, W - 40]) {
+           g.fillStyle = "#FFE066";
+@@ -118,12 +222,44 @@ export default function LoadoutPreview({ look, colors }) {
+           g.fill();
+         }
+       }
++      if (theme.petals) {
++        g.fillStyle = "rgba(255,195,215,0.9)";
++        for (let i = 0; i < 22; i++) {
++          const px = (i * 53 + t * 0.02 + Math.sin(t / 600 + i) * 12) % W;
++          const py = (i * 29 + t * 0.025) % 210;
++          g.beginPath();
++          g.ellipse(px, py, 2.3, 1.3, i + t / 400, 0, Math.PI * 2);
++          g.fill();
++        }
++      }
+       g.fillStyle = theme.cushion;
+       g.fillRect(0, 122, W, 6);
++      if (theme.trim) {
++        g.fillStyle = theme.trim;
++        g.fillRect(0, 121, W, 2);
++      }
+       for (let i = 0; i < 8; i++) {
+         g.fillStyle = theme.grass[i % 2];
+         g.fillRect(0, 128 + i * 16, W, 16);
+       }
++      if (theme.apron) {
++        g.fillStyle = theme.apron;
++        g.fillRect(0, 128, W, 8);
++      }
++      if (theme.turfPattern === "checks") {
++        g.fillStyle = theme.grass[1];
++        g.globalAlpha = 0.3;
++        for (let x = 20; x < W; x += 64) g.fillRect(x, 128, 32, H - 128);
++        g.globalAlpha = 1;
++      } else if (theme.turfPattern === "radial") {
++        g.strokeStyle = theme.grass[1];
++        g.lineWidth = 10;
++        g.globalAlpha = 0.35;
++        g.beginPath();
++        g.ellipse(W / 2, 185, 115, 50, 0, 0, Math.PI * 2);
++        g.stroke();
++        g.globalAlpha = 1;
++      }
+       // pitch
+       g.fillStyle = "#D8A96A";
+       g.beginPath();
+diff --git a/Game/src/components/PitchView.jsx b/Game/src/components/PitchView.jsx
+index c8ea254..7563597 100644
+--- a/Game/src/components/PitchView.jsx
++++ b/Game/src/components/PitchView.jsx
+@@ -7,13 +7,13 @@ import { drawBatter, drawBowler } from "./characters";
+ 
+ // ---- Layout (logical units, based on the 390 x 844 Stitch gameplay design) ----
+ const H = 844;
+-const FAR_Y = 348;
+-const RELEASE_Y = 380;
+-const ZONE_Y = 690; // where bat meets ball: just in front of the batter
+-const STUMPS_Y = 728;
++const FAR_Y = 266;
++const RELEASE_Y = 294;
++const ZONE_Y = 688; // where bat meets ball: just in front of the batter
++const STUMPS_Y = 724;
+ const U_STUMPS = Math.pow((STUMPS_Y - 4 - RELEASE_Y) / (ZONE_Y - RELEASE_Y), 1 / 1.35);
+-const SWIPE_PX = 26; // finger movement that turns a tap into a swipe
+-const GESTURE_MS = 140; // how long we wait to see if a tap becomes a swipe
++const SWIPE_PX = 26;
++const GESTURE_MS = 140;
+ 
+ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+ const lerp = (a, b, t) => a + (b - a) * t;
+@@ -26,10 +26,11 @@ const LENGTH_COLOR = { yorker: "#B794FF", full: "#3ED6B5", good: "#FFB52E", shor
+ const LENGTH_TEXT = { yorker: "YORKER", full: "FULL", good: "GOOD", short: "SHORT" };
+ 
+ function ballHeight(d, u) {
+-  const h0 = 125;
++  const h0 = d.type === "flighted" ? 148 : d.bowler === "spin" ? 136 : 124;
+   if (u <= d.bounceAt) {
+     const k = u / d.bounceAt;
+-    return h0 * (1 - k * k);
++    const loop = d.bowler === "spin" ? Math.sin(Math.PI * k) * (d.type === "flighted" ? 28 : 14) : 0;
++    return h0 * (1 - k * k) + loop;
+   }
+   const span = 1.3 - d.bounceAt;
+   const k = (u - d.bounceAt) / span;
+@@ -70,11 +71,14 @@ const PitchView = forwardRef(function PitchView(
+     doneAt: 0,
+     particles: [],
+     trail: [],
++    scuffs: [],
+     shake: 0,
+     excite: 0,
+     label: null,
+     lastBallPos: null,
+     pending: null,
++    pendingHit: null,
++    contactAt: 0,
+     puffs: [],
+     flash: null,
+     shotType: "ground",
+@@ -82,17 +86,18 @@ const PitchView = forwardRef(function PitchView(
+     turnFlash: null,
+   });
+ 
+-  /** Lock in a shot: aim + shot type, timed from the moment the finger went down. */
+-  const commit = (aim, shot, atClock) => {
++  const commit = (aim, shot, atClock, hitDelayScale = 1) => {
+     const s = S.current;
+     s.pending = null;
+     if (s.phase !== "flight" || s.tapped) return;
+-    // Easy mode: you only time it, the game picks direction and shot
+     if (props.current.auto && shot !== "defend") ({ aim, shot } = autoShot(s.delivery));
++    const lead = shot === "loft" ? 54 : shot === "defend" ? 38 : 48;
++    const swingStart = s.clock - lead * (1 - hitDelayScale);
+     s.tapped = true;
+     s.aim = aim;
+     s.shotType = shot;
+-    s.swingT = atClock;
++    s.swingT = swingStart;
++    s.contactAt = swingStart + lead;
+     if (shot !== "defend") sfx.swing();
+     const d = s.delivery;
+     const arrival = s.release + d.travel;
+@@ -101,13 +106,10 @@ const PitchView = forwardRef(function PitchView(
+     const result = resolveShot(judged.grade, d, { shot, aim, early: judged.early });
+     s.result = result;
+     if (["six", "four", "runs", "edgeRuns", "caught", "deepCaught", "stopped", "topEdge", "blocked"].includes(result.kind)) {
+-      startShot(result, aim);
+-      fireResolve();
++      s.pendingHit = { result, aim };
+     }
+-    // misses (bowled / lbw / beaten) resolve when the ball gets there
+   };
+ 
+-  /** Finger/mouse down: start the swing now, decide the shot type from the gesture. */
+   const press = (aim, y) => {
+     const s = S.current;
+     if (props.current.paused) return;
+@@ -120,7 +122,6 @@ const PitchView = forwardRef(function PitchView(
+       }
+       return;
+     }
+-    // Easy mode needs no swipe, so commit straight away
+     if (props.current.auto) {
+       commit(aim, "ground", s.clock);
+       return;
+@@ -131,13 +132,13 @@ const PitchView = forwardRef(function PitchView(
+     const s = S.current;
+     const p = s.pending;
+     if (!p) return;
+-    if (y - p.y < -SWIPE_PX) commit(p.aim, "loft", p.at);
+-    else if (y - p.y > SWIPE_PX) commit("straight", "defend", p.at);
++    if (y - p.y < -SWIPE_PX) commit(p.aim, "loft", p.at, 0.5);
++    else if (y - p.y > SWIPE_PX) commit("straight", "defend", p.at, 0.5);
+   };
+   const tapShot = () => (props.current.loftMode ? "loft" : "ground");
+   const release = () => {
+     const p = S.current.pending;
+-    if (p) commit(p.aim, tapShot(), p.at);
++    if (p) commit(p.aim, tapShot(), p.at, 0.45);
+   };
+ 
+   const fireResolve = () => {
+@@ -182,33 +183,34 @@ const PitchView = forwardRef(function PitchView(
+     const kind = result.kind;
+     const from = s.lastBallPos ?? { x: s.cx, y: ZONE_Y, h: 20, sc: 0.85 };
+     const cx = s.cx;
+-    const dir = aim === "left" ? -1 : aim === "right" ? 1 : Math.random() < 0.5 ? -0.25 : 0.25;
+-    const jitter = () => (Math.random() - 0.5) * 40;
++    const dir = aim === "left" ? -1 : aim === "right" ? 1 : (Math.random() - 0.5) * 0.14;
++    const jitter = () => (Math.random() - 0.5) * (aim === "straight" ? 16 : 34);
++    const curve = aim === "left" ? -34 : aim === "right" ? 34 : 0;
+     const depth = s.delivery.field?.[aim];
+     const spot = fielderSpot(cx, aim, depth ?? "deep");
+     let shot;
+-    if (kind === "six") shot = { to: { x: cx + dir * 150 + jitter(), y: 150 }, lift: 190, dur: 1150, endScale: 0.22 };
+-    else if (kind === "four" && result.shot === "loft") shot = { to: { x: cx + dir * 185 + jitter(), y: 296 }, lift: 120, dur: 1000, endScale: 0.4 };
+-    else if (kind === "four") shot = { to: { x: cx + dir * 190 + jitter(), y: 300 }, lift: 14, dur: 950, endScale: 0.42 };
+-    else if (kind === "runs" && result.cutOff) shot = { to: { x: spot.x, y: spot.y + 8 }, lift: 12, dur: 950, endScale: 0.42, deep: aim };
+-    else if (kind === "runs") shot = { to: { x: cx + dir * (result.dab ? 50 : 120) + jitter(), y: result.dab ? 600 : 490 + Math.random() * 50 }, lift: result.shot === "loft" ? 70 : 20, dur: result.dab ? 500 : 750, endScale: 0.6 };
++    if (kind === "six") shot = { to: { x: cx + dir * 165 + jitter(), y: 125 }, lift: 195, dur: 1150, endScale: 0.24, curve };
++    else if (kind === "four" && result.shot === "loft") shot = { to: { x: cx + dir * 185 + jitter(), y: 210 }, lift: 130, dur: 1000, endScale: 0.4, curve };
++    else if (kind === "four") shot = { to: { x: cx + dir * 188 + jitter(), y: 215 }, lift: 22, dur: 950, endScale: 0.42, curve: curve * 0.9, skid: true };
++    else if (kind === "runs" && result.cutOff) shot = { to: { x: spot.x, y: spot.y + 8 }, lift: 18, dur: 950, endScale: 0.42, deep: aim, curve: curve * 0.55, skid: true };
++    else if (kind === "runs") shot = { to: { x: cx + dir * (result.dab ? 50 : 120) + jitter(), y: result.dab ? 580 : 420 + Math.random() * 50 }, lift: result.shot === "loft" ? 78 : 24, dur: result.dab ? 500 : 750, endScale: 0.6, curve: curve * 0.65, skid: result.shot !== "loft" };
+     else if (kind === "edgeRuns") shot = { to: { x: cx + (dir || 1) * 160, y: 800 }, lift: 30, dur: 650, endScale: 1.1 };
+-    else if (kind === "deepCaught") shot = { to: { x: spot.x, y: spot.y }, lift: 150, dur: 1000, endScale: 0.42, deep: aim };
+-    else if (kind === "stopped") shot = { to: { x: spot.x + 10, y: spot.y + 6 }, lift: 10, dur: 700, endScale: 0.5, deep: aim };
++    else if (kind === "deepCaught") shot = { to: { x: spot.x, y: spot.y }, lift: 150, dur: 1000, endScale: 0.42, deep: aim, curve: curve * 0.6 };
++    else if (kind === "stopped") shot = { to: { x: spot.x + 10, y: spot.y + 6 }, lift: 16, dur: 700, endScale: 0.5, deep: aim, curve: curve * 0.5, skid: true };
+     else if (kind === "topEdge") shot = { to: { x: cx - 40, y: 770 }, lift: 260, dur: 1150, endScale: 1.1, caught: true };
+-    else if (kind === "blocked") shot = { to: { x: from.x + (Math.random() - 0.5) * 20, y: ZONE_Y + 36 }, lift: 6, dur: 450, endScale: from.sc, dead: true };
++    else if (kind === "blocked") shot = { to: { x: from.x + (Math.random() - 0.5) * 20, y: ZONE_Y + 36 }, lift: 8, dur: 450, endScale: from.sc, dead: true };
+     else shot = { to: { x: cx + 62, y: 770 }, lift: 90, dur: 700, endScale: 1.1, caught: true };
+-    s.shot = { ...shot, kind, from, start: s.clock };
++    s.shot = { ...shot, kind, from, start: s.clock, skidPuff: false, fieldPuff: false };
+     s.phase = "shot";
+     if (kind !== "blocked") s.flash = { x: from.x, y: from.y - from.h * from.sc, at: s.clock, big: kind === "six" || kind === "four" };
+     const now = performance.now();
+     if (kind === "six") {
+       s.shake = 14;
+-      s.slowUntil = now + 480;
++      s.slowUntil = now + 320;
+       burst(s, from.x, from.y - from.h * from.sc, 22, ["#FFE066", "#FFFFFF"], 4);
+     } else if (kind === "four") {
+       s.shake = 7;
+-      s.slowUntil = now + 260;
++      s.slowUntil = now + 180;
+       burst(s, from.x, from.y - from.h * from.sc, 10, ["#FFFFFF"], 3);
+     }
+   };
+@@ -233,21 +235,23 @@ const PitchView = forwardRef(function PitchView(
+         label: null,
+         lastBallPos: null,
+         pending: null,
++        pendingHit: null,
++        contactAt: 0,
+         turnFlash: null,
+         shotType: "ground",
+         lastGuide: null,
+       });
+     },
+     commit,
++    press,
++    move,
++    release,
+   }));
+ 
+-  // test hook (only with ?debug in the URL)
+   useEffect(() => {
+-    // test hook: only in dev / test builds, never in the production build
+     if (import.meta.env.MODE !== "production" && window.location.search.includes("debug")) window.__sc8 = S.current;
+   }, []);
+ 
+-  // keyboard: arrows or A / W / D aim, hold Shift to loft, Down/S to defend (Space is pause, see MatchScreen)
+   useEffect(() => {
+     const onKey = (e) => {
+       if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) return;
+@@ -297,7 +301,6 @@ const PitchView = forwardRef(function PitchView(
+       const dpr = Math.min(window.devicePixelRatio || 1, 2);
+       canvas.width = Math.round(r.width * dpr);
+       canvas.height = Math.round(r.height * dpr);
+-      // wide screens: trim some sky so the pitch is bigger
+       const crop = r.width > r.height ? 90 : 0;
+       const scale = r.height / (H - crop);
+       view = { w: r.width, h: r.height, dpr, scale, lw: r.width / scale, crop };
+@@ -310,7 +313,6 @@ const PitchView = forwardRef(function PitchView(
+       let dt = Math.min(50, now - last);
+       last = now;
+       const s = S.current;
+-      // hit-stop and slow motion on big hits
+       if (now < s.slowUntil) dt *= 0.35;
+       if (!props.current.paused) {
+         s.clock += dt;
+@@ -340,8 +342,7 @@ const PitchView = forwardRef(function PitchView(
+     }
+ 
+     const d = s.delivery;
+-    // a tap that never became a swipe
+-    if (s.pending && s.clock - s.pending.at > GESTURE_MS) commit(s.pending.aim, tapShot(), s.pending.at);
++    if (s.pending && s.clock - s.pending.at > GESTURE_MS) commit(s.pending.aim, tapShot(), s.pending.at, 0.45);
+ 
+     if (s.phase === "runup" && s.clock - s.t0 >= d.runup) {
+       s.phase = "flight";
+@@ -356,40 +357,51 @@ const PitchView = forwardRef(function PitchView(
+     }
+ 
+     if (s.phase === "flight") {
+-      const u = (s.clock - s.release) / d.travel;
+-      if (!s.bounced && d.bounceAt <= 1 && u >= d.bounceAt) {
+-        s.bounced = true;
+-        s.puffs.push({ x: ballX(s.cx, d, u), y: groundY(u), at: s.clock, sc: depthScale(groundY(u)) });
+-        sfx.bounce();
+-        burst(s, ballX(s.cx, d, u), groundY(u), 5, ["#C49354", "#B98749"], 1.2, 0.0006);
+-      }
+-      const gz = guideZone(d, u);
+-      if (s.lastGuide && gz !== s.lastGuide) s.turnFlash = { at: s.clock, text: d.bowler === "spin" ? "TURN!" : "SWING!" };
+-      s.lastGuide = gz;
+-      // never swung → decide
+-      const edgeMs = DIFFICULTY[p.difficulty].windows.edge;
+-      if (!s.tapped && !s.pending && !s.result && s.clock - (s.release + d.travel) > edgeMs) {
+-        s.result = resolveShot("miss", d, { shot: "none" });
+-      }
+-      if (s.result && !s.resolved) {
+-        const k = s.result.kind;
+-        if (k === "bowled" && u >= U_STUMPS) {
+-          s.stumpsBroken = s.clock;
+-          s.shake = 9;
+-          burst(s, s.cx, STUMPS_Y - 4, 10, ["#FFB52E", "#FFE066"], 3.2, 0.002);
+-          fireResolve();
+-          s.doneAt = s.clock + 1100;
+-          s.phase = "after";
+-        } else if (k === "lbw" && u >= 1.06) {
+-          s.shake = 5;
+-          s.lbwAt = s.clock;
+-          fireResolve();
+-          s.doneAt = s.clock + 1000;
+-          s.phase = "after";
+-        } else if (k !== "bowled" && k !== "lbw" && u >= 1.2) {
+-          fireResolve();
+-          s.doneAt = s.clock + 550;
+-          s.phase = "after";
++      if (s.pendingHit && s.clock >= s.contactAt) {
++        const hit = s.pendingHit;
++        s.pendingHit = null;
++        startShot(hit.result, hit.aim);
++        fireResolve();
++      } else {
++        const u = (s.clock - s.release) / d.travel;
++        if (!s.bounced && d.bounceAt <= 1 && u >= d.bounceAt) {
++          s.bounced = true;
++          const bx = ballX(s.cx, d, u);
++          const by = groundY(u);
++          const bsc = depthScale(by);
++          s.puffs.push({ x: bx, y: by, at: s.clock, sc: bsc });
++          s.scuffs.push({ x: bx - (s.cx ?? 195), y: by, sc: bsc });
++          if (s.scuffs.length > 6) s.scuffs.shift();
++          sfx.bounce();
++          burst(s, bx, by, 5, ["#C49354", "#B98749"], 1.2, 0.0006);
++        }
++        const gz = guideZone(d, u);
++        if (s.lastGuide && gz !== s.lastGuide) s.turnFlash = { at: s.clock, text: d.bowler === "spin" ? "TURN!" : "SWING!" };
++        s.lastGuide = gz;
++        const edgeMs = DIFFICULTY[p.difficulty].windows.edge;
++        if (!s.tapped && !s.pending && !s.result && s.clock - (s.release + d.travel) > edgeMs) {
++          s.result = resolveShot("miss", d, { shot: "none" });
++        }
++        if (s.result && !s.resolved && !s.pendingHit) {
++          const k = s.result.kind;
++          if (k === "bowled" && u >= U_STUMPS) {
++            s.stumpsBroken = s.clock;
++            s.shake = 9;
++            burst(s, s.cx, STUMPS_Y - 4, 10, ["#FFB52E", "#FFE066"], 3.2, 0.002);
++            fireResolve();
++            s.doneAt = s.clock + 1100;
++            s.phase = "after";
++          } else if (k === "lbw" && u >= 1.06) {
++            s.shake = 5;
++            s.lbwAt = s.clock;
++            fireResolve();
++            s.doneAt = s.clock + 1000;
++            s.phase = "after";
++          } else if (k !== "bowled" && k !== "lbw" && u >= 1.2) {
++            fireResolve();
++            s.doneAt = s.clock + 550;
++            s.phase = "after";
++          }
+         }
+       }
+     }
+@@ -397,11 +409,20 @@ const PitchView = forwardRef(function PitchView(
+     if (s.phase === "shot") {
+       const sh = s.shot;
+       const k = (s.clock - sh.start) / sh.dur;
+-      // the equipped "Six FX" celebration (a smaller one for fours)
++      if (sh.skid && !sh.skidPuff && k >= 0.45) {
++        sh.skidPuff = true;
++        const se = easeOut(0.45);
++        const bx = lerp(sh.from.x, sh.to.x, se) + Math.sin(Math.PI * se) * (sh.curve ?? 0);
++        const by = lerp(sh.from.y, sh.to.y, se);
++        s.puffs.push({ x: bx, y: by, at: s.clock, sc: depthScale(by) * 0.9 });
++      }
++      if ((sh.kind === "stopped" || (sh.kind === "runs" && sh.deep)) && !sh.fieldPuff && k >= 0.85) {
++        sh.fieldPuff = true;
++        s.puffs.push({ x: sh.to.x, y: sh.to.y + 4, at: s.clock, sc: depthScale(sh.to.y) * 1.4 });
++      }
+       if ((sh.kind === "six" ? k > 0.82 : sh.kind === "four" && k > 0.9) && !sh.confetti) {
+         sh.confetti = true;
+-        // keep it in the part of the sky that is visible on every screen shape
+-        celebrate(s, p.look?.fx ?? "confetti", sh.to.x, Math.max(sh.to.y, 250), s.cx * 2, 175, sh.kind === "six");
++        celebrate(s, p.look?.fx ?? "confetti", sh.to.x, Math.max(sh.to.y, 175), s.cx * 2, 130, sh.kind === "six");
+       }
+       if (k >= 1) {
+         s.phase = "after";
+@@ -460,8 +481,7 @@ function draw(g, view, s, p) {
+   const ballStyle = byId(BALLS, look.ball);
+   const kit = byId(KITS, look.kit);
+ 
+-  // static scenery is drawn once into cached layers (much lighter, esp. in Firefox)
+-  const key = `${g.canvas.width}x${g.canvas.height}|${theme.id}|${crop}`;
++  const key = `${g.canvas.width}x${g.canvas.height}|${theme.id}|${ballStyle.id}|${crop}`;
+   if (!bgCache || bgCache.key !== key) {
+     const layer = (fn) => {
+       const c = document.createElement("canvas");
+@@ -478,6 +498,7 @@ function draw(g, view, s, p) {
+       front: layer((lg) => {
+         drawStadium(lg, lw, cx, 0, 0, theme, "front");
+         drawField(lg, lw, cx, H, theme);
++        drawSightscreen(lg, cx, theme, ballStyle);
+       }),
+     };
+   }
+@@ -491,10 +512,21 @@ function draw(g, view, s, p) {
+   g.setTransform(1, 0, 0, 1, sx * px, sy * px);
+   g.drawImage(bgCache.front, 0, 0);
+   g.setTransform(px, 0, 0, px, sx * px, (sy - crop) * px);
++  drawBoundaryLED(g, lw, cx, t, s.excite, theme);
+   g.save();
+ 
++  for (let i = 0; i < s.scuffs.length; i++) {
++    const scf = s.scuffs[i];
++    const ageAlpha = 0.08 + (i / Math.max(1, s.scuffs.length)) * 0.14;
++    g.globalAlpha = ageAlpha;
++    g.fillStyle = "#7D5225";
++    g.beginPath();
++    g.ellipse(cx + scf.x, scf.y, 4.5 * scf.sc, 2.2 * scf.sc, 0.1, 0, Math.PI * 2);
++    g.fill();
++  }
++  g.globalAlpha = 1;
++
+   const d = s.delivery;
+-  // ring glow grows as the ball comes in
+   let ringHeat = 0;
+   if (s.phase === "flight" && d) {
+     const u = (t - s.release) / d.travel;
+@@ -505,10 +537,24 @@ function draw(g, view, s, p) {
+   drawBowler(g, cx, s, p.bowler, depthScale);
+   drawHitZone(g, cx, t, ringHeat, d?.superBall && s.phase !== "idle");
+ 
+-  // ball in flight (behind the batter only after passing him)
++  if (d && s.phase === "flight" && t - s.release < 160) {
++    const rk = (t - s.release) / 160;
++    const rx = ballX(cx, d, 0);
++    const rh = ballHeight(d, 0);
++    const rsc = depthScale(RELEASE_Y);
++    g.save();
++    g.globalAlpha = 0.65 * (1 - rk);
++    g.strokeStyle = d.superBall ? "#FFE066" : "#FFFFFF";
++    g.lineWidth = 2;
++    g.beginPath();
++    g.arc(rx, RELEASE_Y - rh * rsc, (8 + rk * 16) * rsc, 0, Math.PI * 2);
++    g.stroke();
++    g.restore();
++  }
++
+   let ballPos = null;
+   if (d && (s.phase === "flight" || (s.phase === "after" && !s.shot))) {
+-    const cap = s.stumpsBroken > 0 ? U_STUMPS : s.result?.kind === "lbw" ? 1.06 : 1.45;
++    const cap = s.stumpsBroken > 0 ? U_STUMPS : s.pendingHit ? 1.04 : s.result?.kind === "lbw" ? 1.06 : 1.45;
+     const u = Math.min((t - s.release) / d.travel, cap);
+     if (u >= 0) {
+       const y = groundY(u);
+@@ -526,14 +572,13 @@ function draw(g, view, s, p) {
+ 
+   if (ballPos && ballPos.u < 1.12) drawBallNow();
+   drawNearStumps(g, cx, s, t);
+-  drawBatter(g, cx, s, t, p.batter, bat, kit);
++  drawBatter(g, cx, s, t, p.batter, bat, kit, { scale: 1.24, offsetX: 48, footY: 766 });
+   if (d) drawReadAids(g, cx, s, t, p.difficulty);
+   if (d && p.timingRing) drawTimingRing(g, cx, s, t, p.difficulty);
+   if (ballPos && ballPos.u >= 1.12) drawBallNow();
+ 
+   if (s.shot) drawShotBall(g, s, t, trail, ballStyle);
+ 
+-  // bounce dust puffs
+   s.puffs = (s.puffs ?? []).filter((q) => t - q.at < 450);
+   for (const q of s.puffs) {
+     const k = (t - q.at) / 450;
+@@ -544,42 +589,71 @@ function draw(g, view, s, p) {
+     g.fill();
+   }
+   g.globalAlpha = 1;
+-  // bat-on-ball flash
+-  if (s.flash && t - s.flash.at < 180) {
+-    const k = (t - s.flash.at) / 180;
+-    const R = (s.flash.big ? 34 : 20) * (0.5 + k);
++
++  if (theme.snow) {
++    g.fillStyle = "rgba(255,255,255,0.45)";
++    const fieldFlakes = new Path2D();
++    for (let i = 0; i < 28; i++) {
++      const fx = (((i * 131.7) % lw) + Math.sin(t / 1100 + i * 1.4) * 18 + lw) % lw;
++      const fy = 200 + ((i * 79 + t * (0.025 + (i % 4) * 0.007)) % (H - 200));
++      const fr = 1.2 + (i % 3) * 0.6;
++      fieldFlakes.moveTo(fx + fr, fy);
++      fieldFlakes.arc(fx, fy, fr, 0, Math.PI * 2);
++    }
++    g.fill(fieldFlakes);
++  }
++  if (theme.petals) {
++    for (let i = 0; i < 22; i++) {
++      const px = (((i * 113.3 + t * 0.022) % lw) + Math.sin(t / 850 + i) * 20 + lw) % lw;
++      const py = 200 + ((i * 83 + t * (0.02 + (i % 3) * 0.006)) % (H - 200));
++      g.fillStyle = i % 2 ? "rgba(255,183,197,0.72)" : "rgba(255,220,232,0.72)";
++      g.beginPath();
++      g.ellipse(px, py, 3.2, 1.8, i + t / 420, 0, Math.PI * 2);
++      g.fill();
++    }
++  }
++
++  if (s.flash && t - s.flash.at < 210) {
++    const k = (t - s.flash.at) / 210;
++    const R = (s.flash.big ? 36 : 20) * (0.45 + k * 0.8);
+     g.save();
+     g.translate(s.flash.x, s.flash.y);
+-    g.globalAlpha = 1 - k;
++    g.globalAlpha = (1 - k) * 0.9;
++    const glow = g.createRadialGradient(0, 0, 2, 0, 0, R);
++    glow.addColorStop(0, s.flash.big ? "rgba(127,231,255,0.85)" : "rgba(255,245,190,0.8)");
++    glow.addColorStop(1, "rgba(127,231,255,0)");
++    g.fillStyle = glow;
++    g.beginPath();
++    g.arc(0, 0, R, 0, Math.PI * 2);
++    g.fill();
+     g.strokeStyle = "#FFFFFF";
+-    g.lineWidth = 3;
++    g.lineWidth = s.flash.big ? 3 : 2.2;
+     g.beginPath();
+-    for (let i = 0; i < 8; i++) {
+-      const a = (i / 8) * Math.PI * 2 + 0.3;
+-      g.moveTo(Math.cos(a) * R * 0.4, Math.sin(a) * R * 0.4);
+-      g.lineTo(Math.cos(a) * R, Math.sin(a) * R);
++    for (let i = 0; i < 6; i++) {
++      const a = (i / 6) * Math.PI * 2 + 0.2;
++      const len = i % 2 === 0 ? R : R * 0.68;
++      g.moveTo(0, 0);
++      g.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+     }
+     g.stroke();
+-    g.fillStyle = "rgba(255,255,220,0.8)";
++    g.fillStyle = "#FFFFFF";
+     g.beginPath();
+-    g.arc(0, 0, R * 0.35, 0, Math.PI * 2);
++    g.arc(0, 0, R * 0.22, 0, Math.PI * 2);
+     g.fill();
+     g.restore();
+     g.globalAlpha = 1;
+   }
+ 
+-  // particles + celebration overlays
+   drawParticles(g, s);
+   drawFx(g, s, lw, H);
+ 
+-  // delivery label
+   if (s.label && t - s.label.at < 900) {
+     const a = clamp(1 - (t - s.label.at - 600) / 300);
+     g.globalAlpha = a;
+     g.font = "italic 900 15px Nunito, sans-serif";
+     const w = g.measureText(s.label.text).width + 22;
+-    const lx = cx - 30 - w;
+-    rr(g, lx, 300, w, 26, 13);
++    const lx = cx - 32 - w;
++    rr(g, lx, 224, w, 26, 13);
+     g.fillStyle = s.label.text === "SUPER BALL!" ? "#FFB52E" : "#0B0F3A";
+     g.fill();
+     g.strokeStyle = "#FFE066";
+@@ -587,17 +661,16 @@ function draw(g, view, s, p) {
+     g.stroke();
+     g.fillStyle = s.label.text === "SUPER BALL!" ? "#0B0F3A" : "#FFFFFF";
+     g.textBaseline = "middle";
+-    g.fillText(s.label.text, lx + 11, 314);
+-    // ball speed tag under the delivery name
++    g.fillText(s.label.text, lx + 11, 238);
+     if (s.label.sub) {
+       g.font = "900 12px Nunito, sans-serif";
+       const sw = g.measureText(s.label.sub).width + 18;
+-      const sx2 = cx - 30 - sw;
+-      rr(g, sx2, 332, sw, 22, 11);
++      const sx2 = cx - 32 - sw;
++      rr(g, sx2, 256, sw, 22, 11);
+       g.fillStyle = "#FFE066";
+       g.fill();
+       g.fillStyle = "#0B0F3A";
+-      g.fillText(s.label.sub, sx2 + 9, 343);
++      g.fillText(s.label.sub, sx2 + 9, 267);
+     }
+     g.globalAlpha = 1;
+   }
+@@ -609,88 +682,282 @@ let bgCache = null;
+ function drawStadium(g, lw, cx, t, excite, theme, part) {
+   if (part === "crowd") return drawCrowd(g, lw, cx, t, excite, theme);
+   if (part === "front") return drawCushion(g, lw, cx, theme);
+-  const sky = g.createLinearGradient(0, 0, 0, 295);
++
++  const sky = g.createLinearGradient(0, 0, 0, 210);
+   sky.addColorStop(0, theme.sky[0]);
+   sky.addColorStop(1, theme.sky[1]);
+   g.fillStyle = sky;
+-  g.fillRect(0, 0, lw, 300);
+-  const glow = g.createRadialGradient(cx, 180, 10, cx, 180, 320);
++  g.fillRect(0, 0, lw, 210);
++
++  const glow = g.createRadialGradient(cx, 120, 10, cx, 120, 320);
+   glow.addColorStop(0, theme.glow);
+   glow.addColorStop(1, "rgba(0,0,0,0)");
+   g.fillStyle = glow;
+-  g.fillRect(0, 0, lw, 300);
++  g.fillRect(0, 0, lw, 210);
++
+   if (theme.sun) {
+-    const sx = cx + 120;
+-    const sun = g.createRadialGradient(sx, 120, 4, sx, 120, 70);
++    const sx = cx + 130;
++    const sun = g.createRadialGradient(sx, 78, 4, sx, 78, 60);
+     sun.addColorStop(0, "rgba(255,250,220,1)");
+     sun.addColorStop(0.35, "rgba(255,230,150,0.9)");
+     sun.addColorStop(1, "rgba(255,200,120,0)");
+     g.fillStyle = sun;
+     g.beginPath();
+-    g.arc(sx, 120, 70, 0, Math.PI * 2);
++    g.arc(sx, 78, 60, 0, Math.PI * 2);
+     g.fill();
+   }
+-  // floodlights
+-  for (const fx of theme.lights ? [cx - 157, cx + 157, cx - 330, cx + 330] : []) {
++
++  for (const fx of theme.lights ? [cx - 170, cx + 170, cx - 360, cx + 360] : []) {
+     if (fx < -40 || fx > lw + 40) continue;
+     g.fillStyle = "#171B45";
+-    g.fillRect(fx - 3, 138, 6, 80);
+-    rr(g, fx - 17, 122, 34, 20, 5);
++    g.fillRect(fx - 3, 78, 6, 56);
++    rr(g, fx - 17, 62, 34, 19, 5);
+     g.fillStyle = "#1E2359";
+     g.fill();
+-    g.strokeStyle = "#575B89";
++    g.strokeStyle = theme.neon ? "#3ED6B5" : "#575B89";
+     g.lineWidth = 2;
+     g.stroke();
+     g.fillStyle = "#FFE066";
+     for (const o of [-8, 0, 8]) {
+       g.beginPath();
+-      g.arc(fx + o, 132, 3, 0, Math.PI * 2);
++      g.arc(fx + o, 71.5, 2.8, 0, Math.PI * 2);
+       g.fill();
+     }
+-    const beam = g.createRadialGradient(fx, 132, 2, fx, 132, 40);
++    const beam = g.createRadialGradient(fx, 72, 2, fx, 72, 42);
+     beam.addColorStop(0, "rgba(255,224,102,0.35)");
+     beam.addColorStop(1, "rgba(255,224,102,0)");
+     g.fillStyle = beam;
+-    g.fillRect(fx - 40, 92, 80, 80);
++    g.fillRect(fx - 42, 30, 84, 84);
++  }
++
++  if (theme.stars || theme.id === "night") {
++    g.fillStyle = theme.stars ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.4)";
++    const starCount = theme.stars ? 48 : 22;
++    for (let i = 0; i < starCount; i++) {
++      const sx = ((i * 137.5) % lw);
++      const sy = 14 + ((i * 59.3) % 114);
++      g.beginPath();
++      g.arc(sx, sy, i % 4 === 0 ? 1.5 : 0.9, 0, Math.PI * 2);
++      g.fill();
++    }
+   }
+ 
+-  // stands
++  drawStadiumArch(g, lw, cx, theme);
++
++  // stands sitting cleanly at the top edge
+   const curve = (y0) => {
+     g.beginPath();
+-    g.moveTo(0, y0 + 24);
+-    g.quadraticCurveTo(cx, y0, lw, y0 + 24);
+-    g.lineTo(lw, 300);
+-    g.lineTo(0, 300);
++    g.moveTo(0, y0 + 18);
++    g.quadraticCurveTo(cx, y0, lw, y0 + 18);
++    g.lineTo(lw, 210);
++    g.lineTo(0, 210);
+     g.closePath();
+   };
+-  curve(204, 296);
++  curve(126);
+   g.fillStyle = theme.stands[0];
+   g.fill();
+-  curve(224, 296);
++  curve(144);
+   g.fillStyle = theme.stands[1];
+   g.fill();
+ }
+ 
++function drawStadiumArch(g, lw, cx, theme) {
++  const a = theme.arch;
++  if (!a || a === "bowl") return;
++  g.save();
++  if (a === "pavilion") {
++    for (const side of [-1, 1]) {
++      for (const off of [125, 250]) {
++        const px = cx + side * off;
++        if (px < -60 || px > lw + 60) continue;
++        g.fillStyle = "#F4F6FB";
++        g.strokeStyle = "#0B0F3A";
++        g.lineWidth = 2;
++        g.fillRect(px - 32, 114, 64, 24);
++        g.strokeRect(px - 32, 114, 64, 24);
++        g.beginPath();
++        g.moveTo(px - 36, 114);
++        g.lineTo(px, 95);
++        g.lineTo(px + 36, 114);
++        g.closePath();
++        g.fillStyle = "#E8364F";
++        g.fill();
++        g.stroke();
++        g.fillStyle = "#2A2FC9";
++        for (const wx of [-18, 0, 18]) g.fillRect(px + wx - 4, 119, 8, 9);
++      }
++    }
++  } else if (a === "arches") {
++    g.fillStyle = "#9C4E34";
++    g.fillRect(0, 112, lw, 26);
++    g.fillStyle = "#F4DFC8";
++    for (let x = ((cx - 18) % 36) - 36; x < lw + 36; x += 36) {
++      g.beginPath();
++      g.roundRect(x, 118, 20, 20, [10, 10, 0, 0]);
++      g.fill();
++    }
++    g.fillStyle = "#FFE066";
++    g.fillRect(0, 110, lw, 3);
++  } else if (a === "coastal" || a === "beach") {
++    if (a === "beach") {
++      g.fillStyle = "#18C6E8";
++      g.fillRect(0, 114, lw, 22);
++      g.fillStyle = "rgba(255,255,255,0.55)";
++      g.fillRect(0, 114, lw, 2);
++    }
++    for (const px of [cx - 135, cx + 135, cx - 255, cx + 255, cx - 375, cx + 375]) {
++      if (px < -40 || px > lw + 40) continue;
++      const lean = px < cx ? 1 : -1;
++      g.strokeStyle = a === "beach" ? "#6F4E2E" : "#1D0E2E";
++      g.lineWidth = 4;
++      g.beginPath();
++      g.moveTo(px, 136);
++      g.quadraticCurveTo(px + lean * 10, 110, px + lean * 6, 94);
++      g.stroke();
++      g.strokeStyle = a === "beach" ? "#1E8E49" : "#1D0E2E";
++      g.lineWidth = 3;
++      g.lineCap = "round";
++      for (const [dx, dy] of [[-18, -3], [18, -2], [-15, 7], [15, 7], [0, -10]]) {
++        g.beginPath();
++        g.moveTo(px + lean * 6, 94);
++        g.quadraticCurveTo(px + lean * 6 + dx * 0.6, 90 + dy * 0.4, px + lean * 6 + dx, 96 + dy);
++        g.stroke();
++      }
++    }
++  } else if (a === "peaks") {
++    g.fillStyle = "#2A3D6E";
++    g.beginPath();
++    g.moveTo(0, 138);
++    for (let x = 0, i = 0; x <= lw + 90; x += 72, i++) {
++      const py = 92 + ((i * 37) % 24);
++      g.lineTo(x, py);
++      g.lineTo(x + 36, 128);
++    }
++    g.lineTo(lw, 138);
++    g.closePath();
++    g.fill();
++    g.fillStyle = "rgba(240,248,255,0.85)";
++    for (let x = 0, i = 0; x <= lw + 90; x += 72, i++) {
++      const py = 92 + ((i * 37) % 24);
++      g.beginPath();
++      g.moveTo(x, py);
++      g.lineTo(x - 14, py + 15);
++      g.lineTo(x + 14, py + 15);
++      g.closePath();
++      g.fill();
++    }
++  } else if (a === "skyline") {
++    const step = 120;
++    for (let base = ((cx - 60) % step) - step; base < lw + step; base += step) {
++      for (const [ox, bw, bh] of [[10, 26, 46], [40, 22, 62], [68, 28, 38], [100, 18, 52]]) {
++        const bx = base + ox;
++        if (Math.abs(bx + bw / 2 - cx) < 62) continue;
++        g.fillStyle = "#0F1536";
++        g.fillRect(bx, 138 - bh, bw, bh);
++        g.fillStyle = ox % 20 === 0 ? "rgba(62,214,181,0.55)" : "rgba(255,224,102,0.5)";
++        for (let wy = 144 - bh; wy < 126; wy += 9) {
++          for (let wx = bx + 4; wx < bx + bw - 5; wx += 7) g.fillRect(wx, wy, 4, 4);
++        }
++      }
++    }
++  } else if (a === "dome" || a === "space") {
++    if (a === "space") {
++      const px = cx - 125;
++      const py = 104;
++      g.fillStyle = "#9BE7FF";
++      g.beginPath();
++      g.arc(px, py, 14, 0, Math.PI * 2);
++      g.fill();
++      g.strokeStyle = "#FFE066";
++      g.lineWidth = 2.5;
++      g.beginPath();
++      g.ellipse(px, py, 26, 6, -0.25, 0, Math.PI * 2);
++      g.stroke();
++    }
++    g.strokeStyle = theme.trim ?? "#3ED6B5";
++    g.lineWidth = 3;
++    g.globalAlpha = 0.65;
++    for (const dy of [0, 14]) {
++      g.beginPath();
++      g.moveTo(0, 134 + dy);
++      g.quadraticCurveTo(cx, 72 + dy, lw, 134 + dy);
++      g.stroke();
++    }
++    g.globalAlpha = 1;
++  } else if (a === "pagoda") {
++    for (const px of [cx - 135, cx + 135, cx - 280, cx + 280]) {
++      if (px < -50 || px > lw + 50) continue;
++      g.fillStyle = "#2A1238";
++      g.fillRect(px - 22, 114, 44, 24);
++      for (const [ry, rw] of [[116, 30], [104, 22]]) {
++        g.beginPath();
++        g.moveTo(px - rw, ry);
++        g.quadraticCurveTo(px, ry - 12, px + rw, ry);
++        g.lineTo(px + rw - 6, ry + 5);
++        g.lineTo(px - rw + 6, ry + 5);
++        g.closePath();
++        g.fill();
++      }
++      g.fillStyle = "rgba(255,183,197,0.85)";
++      g.beginPath();
++      g.arc(px - 34, 122, 14, 0, Math.PI * 2);
++      g.arc(px + 34, 122, 14, 0, Math.PI * 2);
++      g.fill();
++    }
++  } else if (a === "dunes") {
++    g.fillStyle = "#E5A952";
++    g.beginPath();
++    g.moveTo(0, 138);
++    g.quadraticCurveTo(cx * 0.5, 102, cx, 126);
++    g.quadraticCurveTo(cx * 1.5, 100, lw, 134);
++    g.lineTo(lw, 142);
++    g.lineTo(0, 142);
++    g.fill();
++    for (const px of [cx - 140, cx + 140, cx - 280, cx + 280]) {
++      if (px < -40 || px > lw + 40) continue;
++      g.fillStyle = "#A3612B";
++      g.fillRect(px - 22, 112, 44, 26);
++      for (let mx = -22; mx <= 14; mx += 11) g.fillRect(px + mx, 106, 7, 6);
++    }
++  } else if (a === "palace") {
++    for (const px of [cx - 125, cx + 125, cx - 265, cx + 265]) {
++      if (px < -50 || px > lw + 50) continue;
++      g.fillStyle = "#7A1F3D";
++      g.strokeStyle = "#FFE066";
++      g.lineWidth = 2;
++      g.fillRect(px - 28, 114, 56, 24);
++      g.strokeRect(px - 28, 114, 56, 24);
++      g.beginPath();
++      g.moveTo(px - 20, 114);
++      g.quadraticCurveTo(px, 84, px + 20, 114);
++      g.closePath();
++      g.fillStyle = "#FFE066";
++      g.fill();
++      g.stroke();
++    }
++  }
++  g.restore();
++}
++
+ function drawCrowd(g, lw, cx, t, excite, theme) {
+   if (theme.neon) {
+-    g.lineWidth = 3;
++    g.lineWidth = 2.5;
+     for (let i = 0; i < 3; i++) {
+       g.strokeStyle = ["rgba(62,214,181,0.5)", "rgba(124,58,237,0.6)", "rgba(232,54,79,0.45)"][i];
+       g.beginPath();
+-      g.moveTo(0, 190 + i * 9);
+-      g.quadraticCurveTo(cx, 160 + i * 9 + Math.sin(t / 400 + i) * 6, lw, 190 + i * 9);
++      g.moveTo(0, 118 + i * 7);
++      g.quadraticCurveTo(cx, 102 + i * 7 + Math.sin(t / 400 + i) * 4, lw, 118 + i * 7);
+       g.stroke();
+     }
+   }
+-  // one path per colour instead of one per person
+-  const amp = 1.5 + excite * 7;
++  const amp = 1.4 + excite * 6;
+   const paths = CROWD_COLORS.map(() => new Path2D());
+   for (let row = 0; row < 2; row++) {
+-    const baseY = row === 0 ? 246 : 259;
+-    const rad = row ? 8 : 7.5;
++    const baseY = row === 0 ? 156 : 168;
++    const rad = row ? 7.5 : 7;
+     for (let i = 0, x = (row ? 26 : 18) - ((cx - 195) % 18 + 18) % 18; x < lw + 10; i++, x += row ? 20 : 18) {
+       const dx = (x - cx) / (lw / 2);
+-      const y = baseY + dx * dx * 8 + Math.sin(t / (110 - excite * 30) + i * 1.7 + row) * amp * (0.4 + ((i * 7) % 5) / 5);
++      const y = baseY + dx * dx * 6 + Math.sin(t / (110 - excite * 30) + i * 1.7 + row) * amp * (0.4 + ((i * 7) % 5) / 5);
+       const path = paths[(i * 3 + row * 2) % CROWD_COLORS.length];
+       path.moveTo(x + rad, y);
+       path.arc(x, y, rad, 0, Math.PI * 2);
+@@ -701,95 +968,240 @@ function drawCrowd(g, lw, cx, t, excite, theme) {
+     g.fill(path);
+   });
+   if (theme.snow) {
+-    // falling snow over the stands (positions from time, no particle bookkeeping)
+     g.fillStyle = "rgba(255,255,255,0.85)";
+     const flakes = new Path2D();
+-    for (let i = 0; i < 60; i++) {
++    for (let i = 0; i < 50; i++) {
+       const fx = (((i * 97.3) % lw) + Math.sin(t / 900 + i) * 14 + lw) % lw;
+-      const fy = (i * 53 + t * (0.02 + (i % 5) * 0.006)) % 300;
++      const fy = (i * 53 + t * (0.02 + (i % 5) * 0.006)) % 210;
+       const fr = 1 + (i % 3) * 0.7;
+       flakes.moveTo(fx + fr, fy);
+       flakes.arc(fx, fy, fr, 0, Math.PI * 2);
+     }
+     g.fill(flakes);
+   }
++  if (theme.petals) {
++    g.fillStyle = "rgba(255,195,215,0.9)";
++    for (let i = 0; i < 32; i++) {
++      const fx = (((i * 107.1 + t * 0.018) % lw) + Math.sin(t / 700 + i) * 16 + lw) % lw;
++      const fy = (i * 47 + t * (0.018 + (i % 4) * 0.005)) % 210;
++      g.beginPath();
++      g.ellipse(fx, fy, 2.8, 1.5, i + t / 360, 0, Math.PI * 2);
++      g.fill();
++    }
++  }
+ }
+ 
+ function drawCushion(g, lw, cx, theme) {
++  g.save();
+   g.beginPath();
+-  g.moveTo(0, 278 + 14);
+-  g.quadraticCurveTo(cx, 262, lw, 278 + 14);
+-  g.lineTo(lw, 294 + 10);
+-  g.quadraticCurveTo(cx, 278, 0, 294 + 10);
++  g.moveTo(0, 192 + 12);
++  g.quadraticCurveTo(cx, 178, lw, 192 + 12);
++  g.lineTo(lw, 206 + 8);
++  g.quadraticCurveTo(cx, 192, 0, 206 + 8);
+   g.closePath();
+   g.fillStyle = theme.cushion;
+   g.fill();
+-  g.strokeStyle = theme.neon ? "#3ED6B5" : "#FFB52E";
++  g.strokeStyle = theme.trim ?? (theme.neon ? "#3ED6B5" : "#FFB52E");
+   g.lineWidth = 3;
+   g.stroke();
++
++  g.beginPath();
++  g.moveTo(0, 208 + 8);
++  g.quadraticCurveTo(cx, 195, lw, 208 + 8);
++  g.strokeStyle = "rgba(255,255,255,0.55)";
++  g.lineWidth = 2;
++  g.setLineDash([8, 5]);
++  g.stroke();
++  g.setLineDash([]);
++  g.restore();
++}
++
++function drawBoundaryLED(g, lw, cx, t, excite, theme) {
++  if (excite < 0.15) return;
++  g.save();
++  const segW = 32;
++  const shift = (t * 0.18) % (segW * 2);
++  g.beginPath();
++  g.moveTo(0, 192 + 12);
++  g.quadraticCurveTo(cx, 178, lw, 192 + 12);
++  g.lineTo(lw, 206 + 8);
++  g.quadraticCurveTo(cx, 192, 0, 206 + 8);
++  g.closePath();
++  g.clip();
++  g.globalAlpha = clamp(excite * 0.75, 0, 0.65);
++  for (let x = -segW * 2 + shift, i = 0; x < lw + segW; x += segW, i++) {
++    g.fillStyle = i % 2 === 0 ? (theme.trim ?? (theme.neon ? "#3ED6B5" : "#FFE066")) : "#FFFFFF";
++    g.fillRect(x, 176, segW * 0.45, 42);
++  }
++  g.restore();
++}
++
++function drawSightscreen(g, cx, theme, ballStyle) {
++  const lightBall = ["white", "neon", "gold"].includes(ballStyle?.id);
++  const brightTheme = ["day", "colosseum", "beach", "desert"].includes(theme.id);
++  const w = 104;
++  const h = 54;
++  const x = cx - w / 2;
++  const y = 128;
++  g.save();
++  g.fillStyle = "rgba(11,15,58,0.38)";
++  rr(g, x + 3, y + 4, w, h, 3);
++  g.fill();
++  rr(g, x, y, w, h, 3);
++  g.fillStyle = lightBall ? "#111636" : brightTheme ? "#F7F8FC" : "#DDE4F4";
++  g.fill();
++  g.strokeStyle = "#0B0F3A";
++  g.lineWidth = 2.5;
++  g.stroke();
++  // center divider seam like a real sightscreen
++  g.strokeStyle = lightBall ? "rgba(255,255,255,0.12)" : "rgba(11,15,58,0.14)";
++  g.lineWidth = 1.5;
++  g.beginPath();
++  g.moveTo(cx, y + 3);
++  g.lineTo(cx, y + h - 3);
++  g.stroke();
++  g.restore();
+ }
+ 
+ function drawField(g, lw, cx, h, theme) {
+-  g.fillStyle = theme.grass[0];
++  g.save();
+   g.beginPath();
+-  g.moveTo(0, 300);
+-  g.quadraticCurveTo(cx, 280, lw, 300);
++  g.moveTo(0, 204);
++  g.quadraticCurveTo(cx, 188, lw, 204);
+   g.lineTo(lw, h);
+   g.lineTo(0, h);
++  g.closePath();
++  g.fillStyle = theme.grass[0];
+   g.fill();
+-  g.fillStyle = theme.grass[1];
+-  for (const [a, b] of [[330, 395], [465, 545], [625, 725]]) g.fillRect(0, a, lw, b - a);
++  g.clip();
+ 
++  if (theme.turfPattern === "radial") {
++    g.strokeStyle = theme.grass[1];
++    g.lineWidth = 34;
++    for (let r = 80; r <= 720; r += 84) {
++      g.beginPath();
++      g.ellipse(cx, 480, r * 0.9, r * 0.95, 0, 0, Math.PI * 2);
++      g.stroke();
++    }
++  } else {
++    // clean perspective mowing stripes across the outfield
++    const bands = [
++      [220, 254],
++      [298, 344],
++      [400, 462],
++      [532, 614],
++      [702, 798],
++    ];
++    g.fillStyle = theme.grass[1];
++    for (const [a, b] of bands) g.fillRect(0, a, lw, b - a);
++    if (theme.turfPattern === "checks") {
++      g.globalAlpha = 0.28;
++      for (let side = -6; side <= 6; side += 2) {
++        g.beginPath();
++        g.moveTo(cx + side * 48, 190);
++        g.lineTo(cx + (side + 1) * 48, 190);
++        g.lineTo(cx + (side + 1) * 96, h);
++        g.lineTo(cx + side * 96, h);
++        g.closePath();
++        g.fill();
++      }
++      g.globalAlpha = 1;
++    }
++  }
++
++  if (theme.apron) {
++    g.fillStyle = theme.apron;
++    g.beginPath();
++    g.moveTo(0, 204);
++    g.quadraticCurveTo(cx, 188, lw, 204);
++    g.lineTo(lw, 224);
++    g.quadraticCurveTo(cx, 208, 0, 224);
++    g.closePath();
++    g.fill();
++  }
++  g.restore();
++
++  // 30-yard dashed circle framing the whole pitch
+   g.setLineDash([10, 8]);
+-  g.strokeStyle = "rgba(255,255,255,0.35)";
++  g.strokeStyle = "rgba(255,255,255,0.38)";
+   g.lineWidth = 3;
+   g.beginPath();
+-  g.ellipse(cx, 535, 175, 185, 0, 0, Math.PI * 2);
++  g.ellipse(cx, 480, 175, 224, 0, 0, Math.PI * 2);
+   g.stroke();
+   g.setLineDash([]);
+ 
+-  const pg = g.createLinearGradient(0, 348, 0, h);
++  // 22-yard pitch strip
++  const pg = g.createLinearGradient(0, FAR_Y, 0, h);
+   pg.addColorStop(0, "#B98749");
+   pg.addColorStop(1, "#D8A96A");
+   g.fillStyle = pg;
+   g.beginPath();
+-  g.moveTo(cx - 31, 348);
+-  g.lineTo(cx + 31, 348);
+-  g.lineTo(cx + 97, h);
+-  g.lineTo(cx - 97, h);
++  g.moveTo(cx - 30, FAR_Y);
++  g.lineTo(cx + 30, FAR_Y);
++  g.lineTo(cx + 96, h);
++  g.lineTo(cx - 96, h);
+   g.closePath();
+   g.fill();
+   g.strokeStyle = "#9C6E35";
+   g.lineWidth = 3;
+   g.stroke();
++
+   g.fillStyle = "rgba(196,147,84,0.45)";
+   g.beginPath();
+-  g.moveTo(cx - 11, 350);
+-  g.lineTo(cx + 11, 350);
+-  g.lineTo(cx + 31, h);
+-  g.lineTo(cx - 31, h);
++  g.moveTo(cx - 10, FAR_Y + 2);
++  g.lineTo(cx + 10, FAR_Y + 2);
++  g.lineTo(cx + 30, h);
++  g.lineTo(cx - 30, h);
+   g.fill();
+ 
++  // subtle bowler landing & batter crease wear
++  g.fillStyle = "rgba(125,82,37,0.16)";
++  for (const [wx, wy, rx, ry] of [
++    [cx + 16, 294, 8, 3.5],
++    [cx - 16, 294, 8, 3.5],
++    [cx - 28, 720, 14, 7],
++  ]) {
++    g.beginPath();
++    g.ellipse(wx, wy, rx, ry, 0, 0, Math.PI * 2);
++    g.fill();
++  }
++
++  // Far creases
+   g.strokeStyle = "rgba(255,255,255,0.9)";
+   g.lineWidth = 2.5;
+-  for (const [y, w] of [[366, 39], [382, 43]]) {
++  for (const [y, w] of [[282, 37], [296, 41]]) {
+     g.beginPath();
+     g.moveTo(cx - w, y);
+     g.lineTo(cx + w, y);
+     g.stroke();
+   }
++  for (const side of [-1, 1]) {
++    g.beginPath();
++    g.moveTo(cx + side * 23, 270);
++    g.lineTo(cx + side * 26, 296);
++    g.stroke();
++  }
++
++  // Near popping & bowling creases + return creases
+   g.lineWidth = 4;
+-  for (const [y, w] of [[696, 83], [744, 93]]) {
++  for (const [y, w] of [[694, 83], [742, 93]]) {
+     g.beginPath();
+     g.moveTo(cx - w, y);
+     g.lineTo(cx + w, y);
+     g.stroke();
+   }
++  g.lineWidth = 2.5;
++  for (const side of [-1, 1]) {
++    g.beginPath();
++    g.moveTo(cx + side * 56, 694);
++    g.lineTo(cx + side * 66, 770);
++    g.stroke();
++  }
+ }
+ 
+ function drawFarStumps(g, cx) {
+   g.save();
+-  g.translate(cx, 344);
++  g.translate(cx, FAR_Y - 4);
+   for (const x of [-10, -1.75, 6.5]) {
+     rr(g, x, 0, 3.5, 22, 1.5);
+     g.fillStyle = "#FFE066";
+@@ -806,7 +1218,6 @@ function drawHitZone(g, cx, t, heat, gold) {
+   g.save();
+   g.translate(cx, ZONE_Y);
+   g.scale(pulse, pulse);
+-  // cheap glow: a wide, soft stroke under the ring
+   g.beginPath();
+   g.ellipse(0, 0, 50, 22, 0, 0, Math.PI * 2);
+   g.strokeStyle = gold ? "rgba(255,224,102,0.35)" : `rgba(255,181,46,${0.18 + heat * 0.3})`;
+@@ -836,7 +1247,6 @@ function drawHitZone(g, cx, t, heat, gold) {
+ 
+ function drawBall(g, x, y, h, sc, superBall, s, trail, ballStyle) {
+   const r = 12 * sc;
+-  // shadow: smaller and fainter the higher the ball is
+   const hk = 1 / (1 + h * 0.012);
+   g.globalAlpha = 0.32 * hk;
+   g.fillStyle = "#0B0F3A";
+@@ -845,39 +1255,60 @@ function drawBall(g, x, y, h, sc, superBall, s, trail, ballStyle) {
+   g.fill();
+   g.globalAlpha = 1;
+   const by = y - h * sc;
+-  // trail
+   s.trail.push({ x, y: by, r });
+   if (s.trail.length > 7) s.trail.shift();
+   drawTrailDots(g, s.trail, trail, superBall, s.clock, 0.6, (q, i) => r * (0.4 + i / 14));
+-  drawBallBody(g, x, by, r, superBall, s.clock / (s.delivery?.bowler === "spin" ? 22 : 40), ballStyle, s.clock);
++  drawBallBody(g, x, by, r, superBall, s.clock / (s.delivery?.bowler === "spin" ? 20 : 38), ballStyle, s.clock);
+ }
+ 
+ function drawShotBall(g, s, t, trail, ballStyle) {
+   const sh = s.shot;
+   const k = clamp((t - sh.start) / sh.dur);
+   const e = easeOut(k);
+-  const x = lerp(sh.from.x, sh.to.x, e);
++  const x = lerp(sh.from.x, sh.to.x, e) + Math.sin(Math.PI * e) * (sh.curve ?? 0);
+   const gy = lerp(sh.from.y, sh.to.y, e);
+-  const lift = Math.sin(Math.PI * k) * sh.lift + lerp(sh.from.h * sh.from.sc, 0, k);
++  const bounceArc = sh.skid
++    ? Math.abs(Math.sin(Math.PI * Math.min(1, k * 2.2))) * sh.lift * (1 - k * 0.6)
++    : Math.sin(Math.PI * k) * sh.lift;
++  const lift = bounceArc + lerp(sh.from.h * sh.from.sc, 0, k);
+   const sc = lerp(sh.from.sc, sh.endScale, e);
+   const r = 12 * sc * (sh.kind === "six" ? 1 + Math.sin(Math.PI * k) * 0.8 : 1);
+-  if (sh.kind === "six" && k > 0.92) return; // gone into the crowd
+-  if (sh.deep && k >= 1) return; // safely in the fielder's hands
++  if (sh.kind === "six" && k > 0.92) return;
++  if (sh.deep && k >= 1) return;
+   s.shotBall = { x, y: gy };
+-  // trail
+   s.shotTrail = s.shotTrail ?? [];
+   s.shotTrail.push({ x, y: gy - lift, r });
+-  if (s.shotTrail.length > 9) s.shotTrail.shift();
+-  if (trail.id !== "classic" || sh.kind === "six") drawTrailDots(g, s.shotTrail, trail, false, t, 0.55, (q, i) => q.r * (0.3 + i / 12));
+-  g.globalAlpha = 0.25;
++  if (s.shotTrail.length > 24) s.shotTrail.shift();
++  // Smooth tapered white comet arc behind every shot (just like the 6-panel reference)
++  if (!sh.dead && s.shotTrail.length >= 2) {
++    const pts = s.shotTrail;
++    const n = pts.length;
++    g.save();
++    g.lineCap = "round";
++    g.lineJoin = "round";
++    for (let i = 1; i < n; i++) {
++      const f = i / (n - 1);
++      g.globalAlpha = 0.08 + f * 0.72;
++      g.strokeStyle = s.delivery?.superBall ? "#FFE066" : "#FFFFFF";
++      g.lineWidth = Math.max(1.4, pts[i].r * (0.35 + f * 1.1));
++      g.beginPath();
++      g.moveTo(pts[i - 1].x, pts[i - 1].y);
++      g.lineTo(pts[i].x, pts[i].y);
++      g.stroke();
++    }
++    g.restore();
++    g.globalAlpha = 1;
++  }
++  if (trail.id !== "classic") drawTrailDots(g, s.shotTrail, trail, false, t, 0.55, (q, i, n) => q.r * (0.25 + (i / n) * 0.7));
++  const shk = 1 / (1 + lift * 0.012);
++  g.globalAlpha = 0.28 * shk;
+   g.fillStyle = "#0B0F3A";
+   g.beginPath();
+-  g.ellipse(x, gy, r, r * 0.4, 0, 0, Math.PI * 2);
++  g.ellipse(x, gy, r * shk, r * 0.4 * shk, 0, 0, Math.PI * 2);
+   g.fill();
+   g.globalAlpha = 1;
+   drawBallBody(g, x, gy - lift, r, s.delivery?.superBall, t / 25, ballStyle, t);
+   if (sh.caught && k > 0.9) {
+-    // keeper's gloves
+     g.fillStyle = "#FFB52E";
+     g.strokeStyle = "#0B0F3A";
+     g.lineWidth = 2;
+@@ -906,7 +1337,6 @@ function drawNearStumps(g, cx, s, t) {
+     g.stroke();
+     g.restore();
+   });
+-  // bails
+   const fly = easeOut(bt);
+   [[-20, -1], [4, 1]].forEach(([x, dir]) => {
+     g.save();
+@@ -926,13 +1356,13 @@ function drawNearStumps(g, cx, s, t) {
+ // ---------- fielders ----------
+ function fielderSpot(cx, zone, depth = "deep") {
+   if (depth === "ring") {
+-    if (zone === "left") return { x: cx - 105, y: 515 };
+-    if (zone === "right") return { x: cx + 105, y: 515 };
+-    return { x: cx + 78, y: 446 };
++    if (zone === "left") return { x: cx - 105, y: 475 };
++    if (zone === "right") return { x: cx + 105, y: 475 };
++    return { x: cx + 76, y: 390 };
+   }
+-  if (zone === "left") return { x: cx - 165, y: 412 };
+-  if (zone === "right") return { x: cx + 165, y: 412 };
+-  return { x: cx + 62, y: 318 };
++  if (zone === "left") return { x: cx - 175, y: 365 };
++  if (zone === "right") return { x: cx + 175, y: 365 };
++  return { x: cx + 68, y: 232 };
+ }
+ 
+ function drawFielders(g, cx, s, t, colors) {
+@@ -945,29 +1375,42 @@ function drawFielders(g, cx, s, t, colors) {
+     let y = home.y;
+     let moving = false;
+     let celebrate = false;
++    let dive = 0;
+     let mine = false;
++    let crouch = 0;
++
+     if (sh && sh.from) {
+       const k = clamp((t - sh.start) / sh.dur);
+       if (sh.deep === zone) {
+         mine = true;
+         x = lerp(home.x, sh.to.x, easeOut(Math.min(1, k * 1.15)));
+         y = lerp(home.y, sh.to.y, easeOut(Math.min(1, k * 1.15)));
+-        moving = k < 0.9;
+-        celebrate = sh.kind === "deepCaught" && k >= 0.95;
++        moving = k < 0.88;
++        celebrate = sh.kind === "deepCaught" && k >= 0.94;
++        if ((sh.kind === "stopped" || sh.kind === "runs") && k > 0.72) {
++          const dk = Math.sin(clamp((k - 0.72) / 0.28) * Math.PI);
++          dive = (sh.to.x >= home.x ? 1 : -1) * dk * 0.65;
++        }
+       } else if (s.shotBall && ["four", "six", "runs"].includes(sh.kind)) {
+         const c = easeOut(k) * 0.35;
+         x = lerp(home.x, s.shotBall.x, c);
+         y = lerp(home.y, s.shotBall.y, c);
+         moving = k < 1;
+       }
++    } else if (s.phase === "runup") {
++      const rk = clamp((t - s.t0) / (d.runup ?? 950));
++      y = home.y + rk * 8;
++      moving = rk < 0.85;
++      crouch = rk > 0.8 ? (rk - 0.8) * 10 : 0;
+     } else if (s.phase === "flight") {
+       const u = clamp((t - s.release) / d.travel);
+-      y = home.y + u * 8;
++      y = home.y + 8 + u * 6;
++      crouch = 2.5;
+       moving = true;
+     }
++
+     const sc = depthScale(y + 30) * 1.55;
+-    const hop = celebrate ? Math.abs(Math.sin(t / 90)) * 8 : 0;
+-    // depth tag under the fielder (helps you read the field)
++    const hop = celebrate ? Math.abs(Math.sin(t / 90)) * 9 : 0;
+     if (!sh && s.phase !== "after") {
+       g.font = "800 9px Commissioner, sans-serif";
+       g.textAlign = "center";
+@@ -976,7 +1419,7 @@ function drawFielders(g, cx, s, t, colors) {
+       g.textAlign = "left";
+     }
+     g.save();
+-    g.translate(x, y - hop);
++    g.translate(x, y - hop + crouch * 0.5);
+     g.scale(sc, sc);
+     g.globalAlpha = 0.28;
+     g.fillStyle = "#0B0F3A";
+@@ -984,39 +1427,44 @@ function drawFielders(g, cx, s, t, colors) {
+     g.ellipse(0, 40 + hop / sc, 13, 4.5, 0, 0, Math.PI * 2);
+     g.fill();
+     g.globalAlpha = 1;
+-    const stride = moving ? Math.sin(t / 50) * 7 : 2;
++
++    g.rotate(dive);
++    const stride = moving ? Math.sin(t / (sh ? 45 : 85)) * (sh ? 8 : 4.5) : 2;
+     g.strokeStyle = "#FFFFFF";
+     g.lineCap = "round";
+     g.lineWidth = 5;
+     g.beginPath();
+     g.moveTo(-4, 24);
+-    g.lineTo(-6 - stride, 38);
++    g.lineTo(-6 - stride, 38 - crouch * 0.4);
+     g.moveTo(4, 24);
+-    g.lineTo(6 + stride, 38);
++    g.lineTo(6 + stride, 38 - crouch * 0.4);
+     g.stroke();
+     g.strokeStyle = "#F6C89F";
+     g.lineWidth = 4;
+     g.beginPath();
+     const up = celebrate || (mine && clamp((t - sh.start) / sh.dur) > 0.7);
++    const reach = dive ? 1 : 0;
+     g.moveTo(-8, 10);
+-    g.lineTo(up ? -14 : -13, up ? -8 : 20);
++    g.lineTo(up ? -14 : reach ? -16 : -13, up ? -8 : reach ? 2 : 20);
+     g.moveTo(8, 10);
+-    g.lineTo(up ? 14 : 13, up ? -8 : 20);
++    g.lineTo(up ? 14 : reach ? 18 : 13, up ? -8 : reach ? 0 : 20);
+     g.stroke();
+-    rr(g, -10, 6, 20, 20, 7);
++    rr(g, -10, 6 + crouch * 0.3, 20, 20, 7);
+     g.fillStyle = colors.primary;
+     g.fill();
+     g.strokeStyle = "#0B0F3A";
+     g.lineWidth = 2;
+     g.stroke();
++    g.fillStyle = colors.secondary;
++    g.fillRect(-9, 13 + crouch * 0.3, 18, 3.5);
+     g.beginPath();
+-    g.arc(0, -2, 9, 0, Math.PI * 2);
++    g.arc(0, -2 + crouch * 0.3, 9, 0, Math.PI * 2);
+     g.fillStyle = "#F6C89F";
+     g.fill();
+     g.stroke();
+     g.beginPath();
+-    g.moveTo(-9, -4);
+-    g.quadraticCurveTo(0, -14, 9, -4);
++    g.moveTo(-9, -4 + crouch * 0.3);
++    g.quadraticCurveTo(0, -14 + crouch * 0.3, 9, -4 + crouch * 0.3);
+     g.closePath();
+     g.fillStyle = colors.secondary;
+     g.fill();
+@@ -1035,7 +1483,6 @@ function drawReadAids(g, cx, s, t, difficulty) {
+   const u = (t - s.release) / d.travel;
+   const ub = Math.min(d.bounceAt, 1);
+ 
+-  // 1) landing marker: where the ball will pitch, coloured by length
+   const len = lengthOf(d);
+   if (len !== "fulltoss" && u < ub + 0.05 && t - s.release < cfg.markerMs) {
+     const my = groundY(ub);
+@@ -1066,7 +1513,6 @@ function drawReadAids(g, cx, s, t, difficulty) {
+     g.restore();
+   }
+ 
+-  // 2) line guide on the hit ring: which shot direction the ball needs
+   const from = cfg.guideFrom === "bounce" ? ub : cfg.guideFrom;
+   if (u >= from && u < 1.15) {
+     const zone = guideZone(d, u);
+@@ -1091,7 +1537,6 @@ function drawReadAids(g, cx, s, t, difficulty) {
+       g.stroke();
+     }
+     g.restore();
+-    // arrow above the ring
+     const ax = cx + (x0 + x1) / 2;
+     g.fillStyle = "#3ED6B5";
+     g.strokeStyle = "#0B0F3A";
+@@ -1114,7 +1559,6 @@ function drawReadAids(g, cx, s, t, difficulty) {
+     g.restore();
+   }
+ 
+-  // 3) "TURN!" / "SWING!" flash when the line changes
+   if (s.turnFlash && t - s.turnFlash.at < 650 && u >= from) {
+     const a = clamp(1 - (t - s.turnFlash.at - 350) / 300);
+     g.globalAlpha = a;
+@@ -1136,7 +1580,6 @@ function drawTimingRing(g, cx, s, t, difficulty) {
+   const d = s.delivery;
+   if (s.phase !== "flight" || s.tapped) return;
+   const remaining = s.release + d.travel - t;
+-  // faster balls give less warning, so the ring also needs reading
+   const lead = Math.min(RING_LEAD_MS, d.travel * 0.55);
+   if (remaining > lead || remaining < -120) return;
+   const w = DIFFICULTY[difficulty].windows;
+diff --git a/Game/src/components/characters.js b/Game/src/components/characters.js
+index 74d8eaa..0ed7039 100644
+--- a/Game/src/components/characters.js
++++ b/Game/src/components/characters.js
+@@ -1,10 +1,11 @@
+-// Animated batter and bowler: simple jointed figures driven by keyframed poses.
++// Animated batter and bowler: crisp 2D arcade cricket figures matching the SimpCrick8 style.
+ 
+ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+ const lerp = (a, b, t) => a + (b - a) * t;
+ const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+ const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+ const SKIN = "#F6C89F";
++const SKIN_SHADE = "#D9A479";
+ const INK = "#0B0F3A";
+ 
+ function rr(g, x, y, w, h, r) {
+@@ -17,7 +18,7 @@ function joint(ax, ay, bx, by, l1, l2, dir) {
+   const dx = bx - ax;
+   const dy = by - ay;
+   let d = Math.hypot(dx, dy);
+-  d = Math.min(d, l1 + l2 - 0.01);
++  d = Math.max(0.01, Math.min(d, l1 + l2 - 0.01));
+   const a = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+   const base = Math.atan2(dy, dx);
+   const ang = base + a * dir;
+@@ -38,34 +39,52 @@ function limb(g, ax, ay, jx, jy, bx, by, w, color) {
+ 
+ // ======================= BATTER =======================
+ // Pose values are relative to the batter's hip centre.
+-// Bat angle: 0 = hanging down, -π/2 = pointing right, +π/2 = left, ±π = up.
+-// Every swing turns the same way (backlift up-right → through the ball → over the left shoulder).
++// Bat angle: 0 = down, -π/2 = right, -π = up, -2.4 = up-right, -3.9 (= +2.38) = up-left.
+ const P = {
+-  stance: { crouch: 0.5, lean: -0.03, front: [0, 0], back: [0, 0], hands: [3, -14], bat: -0.55, head: 0 },
+-  backlift: { crouch: 0.45, lean: 0.05, front: [0, 0], back: [0, 0], hands: [16, -34], bat: -2.6, head: 0 },
+-  driveI: { crouch: 0.6, lean: -0.08, front: [-2, -10], back: [2, 0], hands: [12, -30], bat: -1.57, head: 0.05 },
+-  driveF: { crouch: 0.45, lean: -0.16, front: [-2, -10], back: [3, 0], hands: [-14, -40], bat: 2.5, head: 0 },
+-  loftI: { crouch: 0.5, lean: -0.06, front: [-4, -8], back: [2, 0], hands: [12, -32], bat: -1.45, head: -0.05 },
+-  loftF: { crouch: 0.2, lean: -0.22, front: [-4, -8], back: [4, -2], hands: [-8, -54], bat: 3.0, head: -0.1 },
+-  pullI: { crouch: 0.4, lean: -0.04, front: [2, 0], back: [6, 3], hands: [4, -34], bat: -1.25, head: 0 },
+-  pullF: { crouch: 0.35, lean: -0.3, front: [2, 0], back: [6, 3], hands: [-20, -38], bat: 2.9, head: -0.1 },
+-  cutI: { crouch: 0.55, lean: 0.14, front: [8, -4], back: [4, 2], hands: [20, -26], bat: -1.8, head: 0.1 },
+-  cutF: { crouch: 0.45, lean: 0.12, front: [8, -4], back: [4, 2], hands: [6, -22], bat: 0.9, head: 0.1 },
+-  defend: { crouch: 0.65, lean: -0.12, front: [-2, -12], back: [2, 0], hands: [8, -24], bat: -0.9, head: 0.15 },
+-  leave: { crouch: 0.4, lean: 0.06, front: [0, -4], back: [0, 0], hands: [8, -58], bat: -2.9, head: 0 },
+-  celebrate: { crouch: 0.1, lean: 0, front: [-3, 0], back: [3, 0], hands: [6, -64], bat: 3.05, head: -0.15 },
+-  sad: { crouch: 0.15, lean: 0.1, front: [0, 0], back: [0, 0], hands: [8, 4], bat: 0.4, head: 0.45 },
++  // Scenario 1: Balanced side-on crouch, bat angled down-right near crease
++  stance: { crouch: 0.5, lean: 0.2, shiftX: -2, front: [3, 0], back: [-3, 0], hands: [12, -8], bat: -0.44, head: -0.1, backView: 0 },
++  // Ready trigger as bowler approaches
++  ready: { crouch: 0.36, lean: 0.14, shiftX: -1, front: [4, 0], back: [-3, 0], hands: [14, -22], bat: -2.35, head: -0.04, backView: 0 },
++  // High backlift on release
++  backlift: { crouch: 0.42, lean: 0.18, shiftX: -1, front: [4, 0], back: [-4, 0], hands: [13, -34], bat: -2.65, head: -0.06, backView: 0 },
++  // Scenario 2: Forward defense — front foot stride, vertical bat deadening the ball
++  defend: { crouch: 0.64, lean: 0.34, shiftX: 5, front: [16, 2], back: [-9, -2], hands: [18, -13], bat: -0.34, head: -0.18, backView: 0 },
++  // 2. Loft Off - Straight Drive: 3/4 back view showing "8", arms & bat finishing straight UP
++  driveI: { crouch: 0.48, lean: 0.22, shiftX: 3, front: [14, 2], back: [-8, -2], hands: [16, -18], bat: -0.9, head: -0.1, backView: 0.5 },
++  driveF: { crouch: 0.2, lean: 0.05, shiftX: 2, front: [11, 2], back: [-10, -4], hands: [9, -43], bat: -3.02, head: -0.06, backView: 1 },
++  // 5. Loft On - Straight Drive: tall follow-through overhead, back foot up on toe
++  loftI: { crouch: 0.46, lean: 0.18, shiftX: 3, front: [13, 2], back: [-8, -2], hands: [14, -22], bat: -1.15, head: -0.08, backView: 0.55 },
++  loftF: { crouch: 0.14, lean: 0.02, shiftX: 2, front: [10, 2], back: [-10, -5], hands: [6, -46], bat: -2.92, head: -0.06, backView: 1 },
++  // 1. Loft Off - Left (Pull Shot): balanced open stance, bat finishing UP-LEFT
++  pullI: { crouch: 0.44, lean: 0.04, shiftX: -5, front: [4, -1], back: [-6, 0], hands: [10, -28], bat: -1.65, head: -0.04, backView: 0.55 },
++  pullF: { crouch: 0.24, lean: -0.14, shiftX: -7, front: [2, -1], back: [-8, -1], hands: [-18, -38], bat: -3.72, head: 0.02, backView: 1 },
++  // 4. Loft On - Left (On-Drive): lifted follow-through UP-LEFT, back foot on toe
++  onDriveI: { crouch: 0.42, lean: 0.02, shiftX: -4, front: [5, -1], back: [-7, -1], hands: [10, -28], bat: -1.75, head: -0.04, backView: 0.6 },
++  onDriveF: { crouch: 0.18, lean: -0.16, shiftX: -6, front: [3, -1], back: [-9, -4], hands: [-20, -42], bat: -3.82, head: 0.02, backView: 1 },
++  // 3. Loft Off - Right (Cover Drive): front foot stride, high UP-RIGHT follow-through
++  coverI: { crouch: 0.56, lean: 0.28, shiftX: 6, front: [16, 2], back: [-9, -2], hands: [20, -16], bat: -0.95, head: -0.14, backView: 0.35 },
++  coverF: { crouch: 0.32, lean: 0.14, shiftX: 6, front: [15, 2], back: [-12, -4], hands: [21, -39], bat: -2.62, head: -0.08, backView: 0.72 },
++  // 6. Loft On - Right (Off-Drive): high UP-RIGHT follow-through, back heel lifted
++  offDriveI: { crouch: 0.48, lean: 0.22, shiftX: 5, front: [15, 2], back: [-9, -2], hands: [20, -20], bat: -1.15, head: -0.1, backView: 0.45 },
++  offDriveF: { crouch: 0.22, lean: 0.08, shiftX: 5, front: [13, 2], back: [-12, -5], hands: [20, -42], bat: -2.72, head: -0.08, backView: 0.85 },
++  // Scenario 4: Leave — upright 3/4 back view ("8" visible), bat tucked up-left, head watching ball pass
++  leave: { crouch: 0.2, lean: 0.04, shiftX: -2, front: [3, 0], back: [-5, 0], hands: [-14, -34], bat: -3.9, head: -0.04, backView: 1 },
++  // Celebrations & out
++  celebrate: { crouch: 0.08, lean: -0.04, shiftX: 0, front: [5, 0], back: [-5, 0], hands: [8, -58], bat: -2.95, head: -0.1, backView: 0.5 },
++  sad: { crouch: 0.34, lean: 0.32, shiftX: -2, front: [2, 0], back: [-2, 0], hands: [10, 4], bat: 0.32, head: 0.3, backView: 0.2 },
+ };
+ 
+ function mix(a, b, k) {
+   return {
+     crouch: lerp(a.crouch, b.crouch, k),
+     lean: lerp(a.lean, b.lean, k),
++    shiftX: lerp(a.shiftX ?? 0, b.shiftX ?? 0, k),
+     front: [lerp(a.front[0], b.front[0], k), lerp(a.front[1], b.front[1], k)],
+     back: [lerp(a.back[0], b.back[0], k), lerp(a.back[1], b.back[1], k)],
+     hands: [lerp(a.hands[0], b.hands[0], k), lerp(a.hands[1], b.hands[1], k)],
+     bat: lerp(a.bat, b.bat, k),
+     head: lerp(a.head, b.head, k),
++    backView: lerp(a.backView ?? 0, b.backView ?? 0, k),
+     bounce: lerp(a.bounce ?? 0, b.bounce ?? 0, k),
+   };
+ }
+@@ -73,12 +92,12 @@ function mix(a, b, k) {
+ function shotKeys(s) {
+   if (s.shotType === "defend") return [P.defend, P.defend];
+   if (s.shotType === "loft") {
+-    if (s.aim === "left") return [P.pullI, { ...P.loftF, lean: -0.34, hands: [-18, -50] }];
+-    if (s.aim === "right") return [P.cutI, { ...P.loftF, lean: 0.1, hands: [4, -52], bat: 2.6 }];
++    if (s.aim === "left") return [P.onDriveI, P.onDriveF];
++    if (s.aim === "right") return [P.offDriveI, P.offDriveF];
+     return [P.loftI, P.loftF];
+   }
+   if (s.aim === "left") return [P.pullI, P.pullF];
+-  if (s.aim === "right") return [P.cutI, P.cutF];
++  if (s.aim === "right") return [P.coverI, P.coverF];
+   return [P.driveI, P.driveF];
+ }
+ 
+@@ -86,196 +105,306 @@ function shotKeys(s) {
+ function targetPose(s, t) {
+   const d = s.delivery;
+   const kind = s.result?.kind;
+-  const swingDur = s.shotType === "loft" ? 460 : s.shotType === "defend" ? 320 : 380;
++  const swingDur = s.shotType === "loft" ? 340 : s.shotType === "defend" ? 240 : 300;
+   const sk = (t - s.swingT) / swingDur;
+ 
+   if (sk >= 0 && sk < 1) {
+     const [imp, fin] = shotKeys(s);
+     const start = s.preSwing ?? P.backlift;
+-    if (s.shotType === "defend") return [mix(start, imp, easeOut(clamp(sk / 0.35))), true];
+-    if (sk < 0.3) return [mix(start, imp, easeInOut(sk / 0.3)), true];
+-    if (sk < 0.75) return [mix(imp, fin, easeOut((sk - 0.3) / 0.45)), true];
+-    return [fin, true];
++    if (s.shotType === "defend") return [mix(start, imp, easeOut(clamp(sk / 0.2))), true, sk];
++    if (sk < 0.16) return [mix(start, imp, easeOut(sk / 0.16)), true, sk];
++    if (sk < 0.72) return [mix(imp, fin, easeOut((sk - 0.16) / 0.56)), true, sk];
++    return [fin, true, sk];
+   }
+ 
+   const after = (s.phase === "shot" || s.phase === "after") && s.result;
+-  if (after && (kind === "six" || kind === "four") && t - s.swingT > 750) {
+-    return [{ ...P.celebrate, bat: P.celebrate.bat + Math.sin(t / 140) * 0.12, bounce: Math.abs(Math.sin(t / 140)) * (kind === "six" ? 7 : 4) }, false];
++  if (after && (kind === "six" || kind === "four") && t - s.swingT > 640) {
++    return [
++      {
++        ...P.celebrate,
++        bat: P.celebrate.bat + Math.sin(t / 130) * 0.14,
++        bounce: Math.abs(Math.sin(t / 130)) * (kind === "six" ? 7 : 4),
++      },
++      false,
++      -1,
++    ];
++  }
++  if (s.phase === "after" && s.result?.out) return [P.sad, false, -1];
++  if (after && s.tapped) return [shotKeys(s)[1], false, -1];
++
++  const tapWave = Math.pow(Math.max(0, Math.sin(t / 260)), 2);
++  const breathe = Math.sin(t / 440);
++  const tap = {
++    ...P.stance,
++    crouch: P.stance.crouch + breathe * 0.02 + tapWave * 0.025,
++    hands: [P.stance.hands[0] + tapWave * 1.2, P.stance.hands[1] - tapWave * 2],
++    bat: P.stance.bat - tapWave * 0.09,
++    head: P.stance.head + breathe * 0.015,
++  };
++
++  if (s.phase === "runup" && d) {
++    const rk = clamp((t - s.t0) / (d.runup ?? 950));
++    if (rk > 0.45) {
++      const q = easeInOut((rk - 0.45) / 0.55);
++      const p = mix(tap, P.ready, q);
++      s.preSwing = p;
++      return [p, false, -1];
++    }
+   }
+-  if (s.phase === "after" && s.result?.out) return [P.sad, false];
+-  if (after && s.tapped) return [shotKeys(s)[1], false];
+ 
+-  // waiting: stance with a small bat tap, then backlift as the ball comes
+-  const tap = { ...P.stance, bat: P.stance.bat + Math.max(0, Math.sin(t / 260)) * 0.08 };
+   if (s.phase === "flight" && d) {
++    if (s.pending && !s.tapped) {
++      const [imp] = shotKeys({ aim: s.pending.aim, shotType: s.shotType });
++      const q = clamp((t - s.pending.at) / 75);
++      const p = mix(P.backlift, imp, easeOut(q) * 0.55);
++      s.preSwing = p;
++      return [p, true, -1];
++    }
+     const u = (t - s.release) / d.travel;
+-    if (!s.tapped && u > 1.0 && !d.onStumps) return [mix(P.backlift, P.leave, easeOut(clamp((u - 1) * 4))), true];
+-    const p = mix(tap, P.backlift, easeInOut(clamp((u - 0.4) / 0.4)));
++    if (!s.tapped && u > 1.0 && !d.onStumps) return [mix(P.backlift, P.leave, easeOut(clamp((u - 1) * 4))), true, -1];
++    const p = mix(P.ready, P.backlift, easeInOut(clamp(u / 0.6)));
+     s.preSwing = p;
+-    return [p, true];
++    return [p, true, -1];
+   }
+   s.preSwing = null;
+-  return [tap, false];
++  return [tap, false, -1];
+ }
+ 
+-/** Smoothly ease between poses, except during the swing itself (that must be exact). */
+ function batterPose(s, t) {
+-  const [target, exact] = targetPose(s, t);
++  const [target, exact, sk] = targetPose(s, t);
+   if (exact || !s.batPose) s.batPose = target;
+-  else s.batPose = mix(s.batPose, target, 0.18);
+-  return s.batPose;
++  else s.batPose = mix(s.batPose, target, 0.22);
++  return { pose: s.batPose, sk };
+ }
+ 
+-export function drawBatter(g, cx, s, t, colors, bat, kit = {}) {
++export function drawBatter(g, cx, s, t, colors, bat, kit = {}, opts = {}) {
++  const charScale = opts.scale ?? 1;
++  const footY = opts.footY ?? 764;
++  const baseX = cx - (opts.offsetX ?? 50);
+   const helmet = kit.helmet ?? colors.primary;
+   const helmetStripe = kit.stripe ?? colors.secondary;
+   const gloves = kit.gloves ?? colors.secondary;
+   const pads = kit.pads ?? "#FFFFFF";
+   const padLines = kit.padLines ?? "#D9DCE8";
+-  const p = batterPose(s, t);
++  const { pose: p, sk } = batterPose(s, t);
+   const bounce = p.bounce ?? 0;
+-  const footY = 764;
+-  const baseX = cx - 50; // beside the stumps, not on top of them
+-  const hipX = baseX + p.lean * 12;
+-  const hipY = footY - 54 + p.crouch * 7 - bounce;
+-  const TORSO = 40;
++
++  g.save();
++  g.translate(baseX, footY);
++  g.scale(charScale, charScale);
++
++  const shiftX = p.shiftX ?? 0;
++  const lift = bounce * 0.65;
++  const backFootX = -9 + p.back[0];
++  const backFootY = -3 + p.back[1] - lift;
++  const frontFootX = 10 + p.front[0];
++  const frontFootY = 2 + p.front[1] - lift;
++
++  const hipX = -4 + shiftX;
++  const hipY = -50 + p.crouch * 6 - bounce;
++  const TORSO = 39;
+   const shX = hipX + Math.sin(p.lean) * TORSO;
+   const shY = hipY - Math.cos(p.lean) * TORSO;
+ 
+-  // shadow
+-  g.globalAlpha = 0.3;
++  // Ground shadow
++  g.globalAlpha = 0.28;
+   g.fillStyle = INK;
+   g.beginPath();
+-  g.ellipse(baseX + 2, footY + 2, 26, 7, 0, 0, Math.PI * 2);
++  g.ellipse(shiftX * 0.5 + 3, 4, 26 - bounce * 0.4, 7, 0, 0, Math.PI * 2);
+   g.fill();
+   g.globalAlpha = 1;
+ 
+-  // legs: feet about shoulder-width apart, knees slightly bent and pointing in, not splayed
+-  const lift = bounce * 0.6;
++  // Legs back-to-front; both knees bend FORWARD (+x -> dir = -1 in joint)
+   const legs = [
+-    [hipX + 7, baseX + 11 + p.back[0], footY + p.back[1] - lift, -1],
+-    [hipX - 7, baseX - 11 + p.front[0], footY + p.front[1] - lift, 1],
++    { hx: hipX - 2, hy: hipY, fx: backFootX, fy: backFootY },
++    { hx: hipX + 3, hy: hipY + 1, fx: frontFootX, fy: frontFootY },
+   ];
+-  for (const [hx, fx, fy, side] of legs) {
+-    const mx = (hx + fx) / 2 - side * (1.5 + p.crouch * 2.5);
+-    const my = (hipY + fy) / 2;
+-    // trousers (thigh) then pad (shin)
+-    limb(g, hx, hipY, mx, my, mx, my, 12, INK);
+-    limb(g, hx, hipY, mx, my, mx, my, 9, "#F2F3F8");
+-    limb(g, mx, my, mx, my, fx, fy - 5, 14, INK);
+-    limb(g, mx, my, mx, my, fx, fy - 5, 10.5, pads);
++  for (const leg of legs) {
++    const [kx, ky] = joint(leg.hx, leg.hy, leg.fx, leg.fy - 4, 26, 26, -1);
++    // Thigh (trousers)
++    limb(g, leg.hx, leg.hy, kx, ky, kx, ky, 12.5, INK);
++    limb(g, leg.hx, leg.hy, kx, ky, kx, ky, 9, "#F2F3F8");
++    // Shin (batting pad)
++    limb(g, kx, ky, kx, ky, leg.fx, leg.fy - 5, 14.5, INK);
++    limb(g, kx, ky, kx, ky, leg.fx, leg.fy - 5, 10.5, pads);
+     g.strokeStyle = padLines;
+     g.lineWidth = 1.5;
+     g.beginPath();
+-    g.moveTo(mx - 3, my + 6);
+-    g.lineTo(fx - 3, fy - 9);
+-    g.moveTo(mx + 3, my + 6);
+-    g.lineTo(fx + 3, fy - 9);
++    g.moveTo(kx + 1.5, ky + 4);
++    g.lineTo(leg.fx + 1.5, leg.fy - 8);
++    g.stroke();
++    // Knee roll
++    g.fillStyle = pads;
++    g.strokeStyle = INK;
++    g.lineWidth = 1.6;
++    g.beginPath();
++    g.ellipse(kx + 1, ky, 5.8, 4, 0.2, 0, Math.PI * 2);
++    g.fill();
+     g.stroke();
+-    // shoe
++    // Shoe pointing right (lifts onto toe when trailing foot elevates)
++    const toeTilt = leg.fy < -1.5 ? -0.34 : 0.05;
+     g.fillStyle = colors.primary;
+     g.strokeStyle = INK;
+     g.lineWidth = 2;
+     g.beginPath();
+-    g.ellipse(fx, fy - 1, 7.5, 4.5, 0, 0, Math.PI * 2);
++    g.ellipse(leg.fx + 3, leg.fy - 1, 9, 4.2, toeTilt, 0, Math.PI * 2);
+     g.fill();
+     g.stroke();
+   }
+ 
+-  // torso (jersey): narrow at the waist, wider shoulders
++  // Arms setup
++  const hx = hipX + p.hands[0];
++  const hy = hipY + p.hands[1] - bounce * 0.3;
++  const ca = Math.cos(p.lean);
++  const sa = Math.sin(p.lean);
++  const isBackView = (p.backView ?? 0) > 0.55;
++
++  // Far arm (behind torso)
++  const farSx = shX + 5 * ca;
++  const farSy = shY + 5 * sa;
++  const [farEx, farEy] = joint(farSx, farSy, hx + 2, hy, 18, 17, 1);
++  limb(g, farSx, farSy, farEx, farEy, hx + 2, hy, 8.2, INK);
++  limb(g, farSx, farSy, farEx, farEy, hx + 2, hy, 5.8, colors.primary);
++
++  // If 3/4 back-view (follow-through or leave), bat & hands sit in front of torso, else bat behind near arm
++  // Torso
+   g.save();
+   g.translate(hipX, hipY);
+   g.rotate(p.lean);
+   g.beginPath();
+-  g.moveTo(-11, 3);
+-  g.lineTo(11, 3);
+-  g.lineTo(15, -TORSO + 6);
+-  g.quadraticCurveTo(0, -TORSO - 2, -15, -TORSO + 6);
++  g.moveTo(-10, 3);
++  g.lineTo(9, 3);
++  g.quadraticCurveTo(14.5, -TORSO * 0.55, 13.5, -TORSO + 5);
++  g.quadraticCurveTo(0, -TORSO - 3, -13.5, -TORSO + 6);
++  g.quadraticCurveTo(-15, -TORSO * 0.5, -10, 3);
+   g.closePath();
+   g.fillStyle = colors.primary;
+   g.fill();
+   g.strokeStyle = INK;
+-  g.lineWidth = 2.5;
++  g.lineWidth = 2.4;
+   g.stroke();
+   g.fillStyle = colors.secondary;
+-  g.fillRect(-12, -TORSO + 9, 24, 6);
+-  g.fillStyle = "#FFFFFF";
+-  g.font = "italic 900 13px Nunito, sans-serif";
+-  g.textAlign = "center";
+-  g.fillText("8", 0, -9);
+-  g.textAlign = "left";
++  g.fillRect(-10, -TORSO + 9, 21, 5);
++  // Show crisp jersey number "8" on back view (Scenario 3 & 4)
++  if (isBackView) {
++    g.fillStyle = "#FFFFFF";
++    g.font = "italic 900 13px Nunito, sans-serif";
++    g.textAlign = "center";
++    g.fillText("8", -1, -9);
++    g.textAlign = "left";
++  }
+   g.restore();
+ 
+-  // bat (behind the arms), then arms to the hands
+-  const hx = hipX + p.hands[0];
+-  const hy = hipY + p.hands[1] - bounce * 0.3;
++  // Crisp directional double-arc swing swoosh during active swing
++  if (sk >= 0.08 && sk <= 0.88 && s.shotType !== "defend") {
++    const aAlpha = Math.sin(clamp((sk - 0.08) / 0.8) * Math.PI) * 0.68;
++    const isBig = s.result?.kind === "six" || s.result?.kind === "four" || s.delivery?.superBall;
++    const swCol = s.delivery?.superBall ? "#FFE066" : isBig ? "#FFFFFF" : "rgba(255,255,255,0.85)";
++    const [a0, a1] =
++      s.aim === "left" ? [Math.PI * 0.92, Math.PI * 1.68] :
++      s.aim === "straight" ? [-Math.PI * 0.86, -Math.PI * 0.14] :
++      [-Math.PI * 0.38, Math.PI * 0.42];
++    g.save();
++    g.translate(hx, hy);
++    g.globalAlpha = aAlpha;
++    g.strokeStyle = swCol;
++    g.lineCap = "round";
++    g.lineWidth = isBig ? 4.5 : 3;
++    g.beginPath();
++    g.arc(0, 0, 44, a0, a1);
++    g.stroke();
++    g.lineWidth = isBig ? 2.5 : 1.8;
++    g.beginPath();
++    g.arc(0, 0, 34, a0 + 0.16, a1 - 0.16);
++    g.stroke();
++    g.restore();
++    g.globalAlpha = 1;
++  }
++
++  // Bat + near arm
+   drawBat(g, hx, hy, p.bat, bat, t);
+-  const ca = Math.cos(p.lean);
+-  const sa = Math.sin(p.lean);
+-  [
+-    [shX - 12 * ca, shY - 12 * sa, -1],
+-    [shX + 12 * ca, shY + 12 * sa, 1],
+-  ].forEach(([sx, sy, side]) => {
+-    const handX = hx + side * 2.5;
+-    // pick the elbow bend that hangs lower, so the arms never cross in an X
+-    const e1 = joint(sx, sy, handX, hy, 18, 17, side);
+-    const e2 = joint(sx, sy, handX, hy, 18, 17, -side);
+-    const [ex, ey] = e1[1] >= e2[1] ? e1 : e2;
+-    limb(g, sx, sy, ex, ey, handX, hy, 8.5, INK);
+-    limb(g, sx, sy, ex, ey, handX, hy, 6, colors.primary);
+-  });
+-  // gloves
++  const nearSx = shX - 6 * ca;
++  const nearSy = shY - 6 * sa;
++  const [nearEx, nearEy] = joint(nearSx, nearSy, hx - 1, hy, 18, 17, 1);
++  limb(g, nearSx, nearSy, nearEx, nearEy, hx - 1, hy, 8.2, INK);
++  limb(g, nearSx, nearSy, nearEx, nearEy, hx - 1, hy, 5.8, colors.primary);
++
++  // Padded batting gloves
+   g.fillStyle = gloves;
+   g.strokeStyle = INK;
+   g.lineWidth = 2;
+   g.beginPath();
+-  g.arc(hx, hy, 6.5, 0, Math.PI * 2);
++  g.arc(hx - 1.5, hy + 1, 5.2, 0, Math.PI * 2);
++  g.arc(hx + 2, hy - 1.5, 5.2, 0, Math.PI * 2);
+   g.fill();
+   g.stroke();
+ 
+-  // helmet (seen from behind)
+-  const hdx = shX + Math.sin(p.lean + p.head) * 12;
+-  const hdy = shY - Math.cos(p.lean + p.head) * 12;
++  // Helmet in 3/4 profile facing right toward the pitch with visor peak & faceguard grille
++  const hdx = shX + Math.sin(p.lean + p.head * 0.5) * 12.5 + 2;
++  const hdy = shY - Math.cos(p.lean + p.head * 0.5) * 12.5;
++  g.fillStyle = SKIN_SHADE;
+   g.beginPath();
+-  g.arc(hdx, hdy, 12, 0, Math.PI * 2);
++  g.arc(hdx + 4, hdy + 3.5, 6, -0.4, Math.PI * 0.7);
++  g.fill();
++  g.beginPath();
++  g.arc(hdx, hdy, 11.8, Math.PI * 0.55, Math.PI * 2.02);
++  g.quadraticCurveTo(hdx + 2, hdy + 8, hdx - 4, hdy + 11.2);
++  g.closePath();
+   g.fillStyle = helmet;
+   g.fill();
+   if (kit.flames) {
+-    // flame decal licking up the back of the helmet
+     g.fillStyle = "#FFB52E";
+     g.beginPath();
+-    g.moveTo(hdx - 10, hdy + 6);
+-    for (let i = 0; i <= 4; i++) g.lineTo(hdx - 10 + i * 5, hdy + (i % 2 ? -8 : 2) + Math.sin(t / 120 + i) * 1.5);
+-    g.lineTo(hdx + 10, hdy + 6);
++    g.moveTo(hdx - 10, hdy + 4);
++    for (let i = 0; i <= 4; i++) g.lineTo(hdx - 10 + i * 4.5, hdy + (i % 2 ? -7 : 1) + Math.sin(t / 120 + i) * 1.5);
++    g.lineTo(hdx + 8, hdy + 4);
+     g.closePath();
+     g.fill();
+   }
+   if (kit.shine) {
+-    // moving glint
+-    const gx = Math.sin(t / 700) * 5;
++    const gx = Math.sin(t / 700) * 4;
+     g.fillStyle = "rgba(255,255,255,0.7)";
+     g.beginPath();
+-    g.ellipse(hdx - 4 + gx, hdy - 5, 3.5, 2, -0.5, 0, Math.PI * 2);
++    g.ellipse(hdx - 2 + gx, hdy - 5, 3.5, 2, -0.4, 0, Math.PI * 2);
+     g.fill();
+   }
+   g.strokeStyle = INK;
+-  g.lineWidth = 2.5;
++  g.lineWidth = 2.4;
+   g.stroke();
+   g.beginPath();
+-  g.arc(hdx, hdy, 12, Math.PI * 1.12, Math.PI * 1.88);
++  g.arc(hdx, hdy, 11.6, Math.PI * 1.15, Math.PI * 1.85);
+   g.strokeStyle = helmetStripe;
+-  g.lineWidth = 3.5;
++  g.lineWidth = 3;
++  g.stroke();
++  // Peak + grille
++  g.fillStyle = helmet;
++  g.strokeStyle = INK;
++  g.lineWidth = 1.8;
++  g.beginPath();
++  g.moveTo(hdx + 8, hdy - 3);
++  g.lineTo(hdx + 15.5, hdy - 0.5);
++  g.lineTo(hdx + 9, hdy + 1.5);
++  g.closePath();
++  g.fill();
++  g.stroke();
++  g.strokeStyle = "#2A2F4D";
++  g.lineWidth = 1.6;
++  g.beginPath();
++  g.moveTo(hdx + 12.5, hdy + 0.5);
++  g.quadraticCurveTo(hdx + 13, hdy + 8, hdx + 5, hdy + 10.5);
++  g.moveTo(hdx + 6, hdy + 5);
++  g.lineTo(hdx + 12, hdy + 4.5);
+   g.stroke();
+-  // neck guard
+   g.fillStyle = INK;
+-  g.fillRect(hdx - 6, hdy + 9, 12, 3);
++  g.fillRect(hdx - 8, hdy + 8, 9, 3);
++
++  g.restore();
+ }
+ 
+ function drawBat(g, hx, hy, ang, bat, t) {
+   g.save();
+   g.translate(hx, hy);
+   g.rotate(ang);
+-  // handle
+   rr(g, -3, -6, 6, 18, 3);
+   g.fillStyle = bat.grip;
+   g.fill();
+@@ -289,7 +418,7 @@ function drawBat(g, hx, hy, ang, bat, t) {
+   g.fillStyle = bat.body;
+   g.fill();
+   g.strokeStyle = bat.edge;
+-  g.lineWidth = 2.5;
++  g.lineWidth = 2.4;
+   g.stroke();
+   g.strokeStyle = bat.stripe;
+   g.lineWidth = 3;
+@@ -298,7 +427,6 @@ function drawBat(g, hx, hy, ang, bat, t) {
+   g.lineTo(0, 50);
+   g.stroke();
+   if (bat.stars) {
+-    // twinkling sparkles on the blade
+     g.fillStyle = "#FFFFFF";
+     for (let i = 0; i < 4; i++) {
+       const a = 0.4 + 0.6 * Math.abs(Math.sin(t / 260 + i * 1.7));
+@@ -313,131 +441,150 @@ function drawBat(g, hx, hy, ang, bat, t) {
+ }
+ 
+ // ======================= BOWLER =======================
+-/**
+- * k: run-up progress 0..1, then follow-through after release.
+- * Pace: long run, jump, big delivery stride. Spin: short walk-in, small hop, slow arm.
+- */
+ export function drawBowler(g, cx, s, colors, depthScale) {
+   const t = s.clock;
+   const d = s.delivery;
+   const spin = d?.bowler === "spin";
+   const runup = d?.runup ?? 950;
+-  let k = 1; // run-up progress
+-  let ft = -1; // follow-through time (ms after release)
++  let k = 1;
++  let ft = -1;
+   if (s.phase === "runup") k = clamp((t - s.t0) / runup);
+   else if (s.phase === "flight" || s.phase === "shot" || s.phase === "after") ft = t - s.release;
+ 
+-  // where the bowler is (stands where the ball is released, so a different angle is visible)
+-  const relX = (d?.startX ?? 18) + 5;
++  const relSide = (d?.startX ?? 18) >= 0 ? 1 : -1;
++  const relX = (d?.startX ?? 18) - relSide * 6;
+   let y;
+   let x;
+   if (s.phase === "runup") {
+-    y = lerp(spin ? 318 : 290, 336, easeOut(Math.min(1, k / 0.85)));
+-    x = cx + lerp(relX + (spin ? 12 : 24), relX, k);
++    const startY = spin ? 232 : 210;
++    const endY = 264;
++    const prog = Math.min(1, k / 0.88);
++    y = lerp(startY, endY, spin ? easeInOut(prog) : prog * prog * 0.35 + prog * 0.65);
++    x = cx + lerp(relX + relSide * (spin ? 10 : 20), relX, k);
+   } else if (ft >= 0) {
+-    const f = clamp(ft / 600);
+-    y = 336 + easeOut(f) * 10;
+-    x = cx + relX - easeOut(f) * 8;
++    const f = clamp(ft / 650);
++    y = 264 + easeOut(f) * 14;
++    x = cx + relX - relSide * easeOut(f) * 10;
+   } else {
+-    y = 336;
++    y = 264;
+     x = cx + relX;
+   }
+ 
+-  // body motion
+-  const runEnd = spin ? 0.7 : 0.72;
+-  const gatherEnd = spin ? 0.82 : 0.86;
++  const runEnd = spin ? 0.66 : 0.68;
++  const gatherEnd = spin ? 0.82 : 0.84;
+   let jump = 0;
+   let stride = 0;
+-  let leftArm = 0.3; // radians from straight down (positive = forward/up)
+-  let bowlArm = 0.3;
++  let leftArm = 0.35;
++  let bowlArm = 0.35;
++  let bowlBend = 0.35;
++  let leftBend = 0.45;
+   let lean = 0;
++  let torsoSquash = 1;
++
+   if (s.phase === "runup") {
+     if (k < runEnd) {
+-      const cyc = t / (spin ? 130 : 90);
+-      stride = Math.sin(cyc) * (spin ? 6 : 9);
+-      leftArm = 0.4 + Math.sin(cyc) * 0.7;
+-      bowlArm = 0.4 - Math.sin(cyc) * 0.7;
+-      jump = Math.abs(Math.cos(cyc)) * 2;
+-      lean = 0.12;
++      const cyc = t / (spin ? 125 : 82);
++      stride = Math.sin(cyc) * (spin ? 6 : 11);
++      leftArm = 0.45 + Math.sin(cyc) * (spin ? 0.5 : 0.85);
++      bowlArm = 0.45 - Math.sin(cyc) * (spin ? 0.5 : 0.85);
++      bowlBend = 0.65;
++      leftBend = 0.65;
++      jump = Math.abs(Math.cos(cyc)) * (spin ? 1.5 : 3);
++      lean = spin ? 0.06 : 0.14;
+     } else if (k < gatherEnd) {
+       const q = (k - runEnd) / (gatherEnd - runEnd);
+-      jump = Math.sin(q * Math.PI) * (spin ? 5 : 12);
+-      leftArm = lerp(0.4, 2.9, q); // front arm reaches up
+-      bowlArm = lerp(0.4, 0.6, q); // bowling arm cocked
+-      stride = lerp(0, -6, q);
++      const eq = easeInOut(q);
++      jump = Math.sin(q * Math.PI) * (spin ? 6 : 14);
++      leftArm = lerp(0.5, 2.85, eq);
++      bowlArm = lerp(0.5, 1.35, eq);
++      bowlBend = lerp(0.65, spin ? 0.95 : 0.55, eq);
++      leftBend = lerp(0.65, 0.25, eq);
++      stride = lerp(stride, -8, eq);
++      lean = lerp(0.1, -0.1, eq);
++      torsoSquash = lerp(1, 0.78, Math.sin(q * Math.PI));
+     } else {
+       const q = (k - gatherEnd) / (1 - gatherEnd);
+-      leftArm = lerp(2.9, 0.2, easeOut(q)); // front arm pulls down
+-      bowlArm = lerp(0.6, -Math.PI + 0.2, easeInOut(q)); // arm windmills over the top
+-      stride = lerp(-6, 10, q);
+-      lean = lerp(0, -0.15, q);
++      const eq = easeInOut(q);
++      jump = (1 - eq) * (spin ? 2 : 5);
++      leftArm = lerp(2.85, -0.35, easeOut(q));
++      bowlArm = lerp(1.35, -Math.PI + 0.12, eq);
++      bowlBend = lerp(spin ? 0.95 : 0.55, spin ? 0.35 : 0.12, easeOut(q));
++      leftBend = lerp(0.25, 0.8, easeOut(q));
++      stride = lerp(-8, spin ? 8 : 13, easeOut(q));
++      lean = lerp(-0.1, -0.22, easeOut(q));
++      torsoSquash = lerp(0.84, 1, q);
+     }
+-  } else if (ft >= 0 && ft < 700) {
+-    const q = clamp(ft / (spin ? 350 : 260));
+-    bowlArm = lerp(-Math.PI + 0.2, -0.7, easeOut(q)); // arm follows through across the body
+-    leftArm = lerp(0.2, -0.3, q);
+-    lean = lerp(-0.15, -0.3, q) * (1 - clamp((ft - 400) / 300));
+-    const walk = clamp(ft / 600);
+-    stride = Math.sin(walk * Math.PI * 2) * 6 * (1 - walk);
++  } else if (ft >= 0 && ft < 750) {
++    const q = clamp(ft / (spin ? 360 : 250));
++    const eq = easeOut(q);
++    bowlArm = lerp(-Math.PI + 0.12, -0.55, eq);
++    leftArm = lerp(-0.35, 0.25, eq);
++    bowlBend = lerp(0.15, 0.55, eq);
++    leftBend = 0.55;
++    lean = lerp(-0.22, -0.32, eq) * (1 - clamp((ft - 380) / 370));
++    const walk = clamp(ft / 650);
++    stride = Math.sin(walk * Math.PI * 2.2) * 7 * (1 - walk);
+   }
+ 
+-  const sc = depthScale(y + 40) * 2.3;
++  const sc = depthScale(y + 40) * 2.15;
+   g.save();
+   g.translate(x, y - jump);
+   g.scale(sc, sc);
+-  // shadow stays on the ground
++
+   g.globalAlpha = 0.28;
+   g.fillStyle = INK;
+   g.beginPath();
+-  g.ellipse(0, 40 + jump / sc, 14 - jump * 0.3, 5, 0, 0, Math.PI * 2);
++  g.ellipse(0, 40 + jump / sc, Math.max(7, 14 - jump * 0.28), 5, 0, 0, Math.PI * 2);
+   g.fill();
+   g.globalAlpha = 1;
+ 
+   g.rotate(lean);
+-  // legs
+-  g.strokeStyle = "#FFFFFF";
+-  g.lineCap = "round";
+-  g.lineWidth = 5;
+-  g.beginPath();
+-  g.moveTo(-4, 24);
+-  g.lineTo(-6 - stride * 0.8, 38);
+-  g.moveTo(4, 24);
+-  g.lineTo(6 + stride * 0.8, 38);
+-  g.stroke();
+-  // body
+-  rr(g, -10, 6, 20, 20, 7);
++
++  const lFootX = -6 - stride * 0.85;
++  const rFootX = 6 + stride * 0.85;
++  const lFootY = 39 - Math.max(0, -stride) * 0.35;
++  const rFootY = 39 - Math.max(0, stride) * 0.35;
++  const [lkx, lky] = joint(-4, 24, lFootX, lFootY, 9, 9, 1);
++  const [rkx, rky] = joint(4, 24, rFootX, rFootY, 9, 9, -1);
++  limb(g, -4, 24, lkx, lky, lFootX, lFootY, 5, INK);
++  limb(g, -4, 24, lkx, lky, lFootX, lFootY, 3.5, "#FFFFFF");
++  limb(g, 4, 24, rkx, rky, rFootX, rFootY, 5, INK);
++  limb(g, 4, 24, rkx, rky, rFootX, rFootY, 3.5, "#FFFFFF");
++
++  const tw = 10 * torsoSquash;
++  rr(g, -tw, 6, tw * 2, 20, 7);
+   g.fillStyle = colors.primary;
+   g.fill();
+   g.strokeStyle = INK;
+   g.lineWidth = 2;
+   g.stroke();
+   g.fillStyle = colors.secondary;
+-  g.fillRect(-9, 13, 18, 4);
+-  // arms (angle 0 = hanging down; we draw from shoulders)
+-  const arm = (sx, ang, holdBall) => {
+-    // ang: 0 = hanging down, π = straight up; positive swings outward
++  g.fillRect(-tw + 1, 13, tw * 2 - 2, 4);
++
++  const drawArm = (sx, ang, bend, holdBall) => {
+     const side = sx < 0 ? -1 : 1;
+-    const ex = sx + Math.sin(ang) * 16 * side;
+-    const ey = 10 + Math.cos(ang) * 16;
+-    g.strokeStyle = SKIN;
+-    g.lineWidth = 4.5;
+-    g.beginPath();
+-    g.moveTo(sx, 10);
+-    g.lineTo(ex, ey);
+-    g.stroke();
++    const ex = sx + Math.sin(ang) * 8.5 * side;
++    const ey = 10 + Math.cos(ang) * 8.5;
++    const handAng = ang - bend * side;
++    const hx = ex + Math.sin(handAng) * 8.5 * side;
++    const hy = ey + Math.cos(handAng) * 8.5;
++    limb(g, sx, 10, ex, ey, hx, hy, 5.2, INK);
++    limb(g, sx, 10, ex, ey, hx, hy, 3.6, SKIN);
+     if (holdBall) {
+       g.fillStyle = d?.superBall ? "#FFB52E" : "#E8364F";
+       g.beginPath();
+-      g.arc(ex, ey, 4.5, 0, Math.PI * 2);
++      g.arc(hx, hy, 4.4, 0, Math.PI * 2);
+       g.fill();
+       g.strokeStyle = "#fff";
+       g.lineWidth = 1.2;
+       g.stroke();
+     }
+   };
+-  arm(-8, leftArm, false);
+-  arm(8, bowlArm, s.phase === "runup" || s.phase === "idle");
+-  // head + cap
++
++  const armSide = relSide >= 0 ? 1 : -1;
++  drawArm(-8 * armSide * torsoSquash, leftArm, leftBend, false);
++  drawArm(8 * armSide * torsoSquash, bowlArm, bowlBend, s.phase === "runup" || s.phase === "idle");
++
+   g.beginPath();
+   g.arc(0, -2, 9, 0, Math.PI * 2);
+   g.fillStyle = SKIN;
+diff --git a/Game/src/game/engine.js b/Game/src/game/engine.js
+index 6e9061f..bfc03d6 100644
+--- a/Game/src/game/engine.js
++++ b/Game/src/game/engine.js
+@@ -471,7 +471,35 @@ const LINES = {
+   left: ["Left alone.", "Watched it go by."],
+ };
+ 
+-export const commentary = (kind, d) => {
++export function shotNameFor(res) {
++  if (!res?.aim || res.shot === "defend" || res.shot === "none") return null;
++  const loft = res.shot === "loft";
++  const boundary = res.kind === "six" || res.kind === "four";
++  if (res.aim === "left") {
++    return loft
++      ? { name: "On-Drive", line: boundary ? "Lifted over Mid-wicket!" : "Lofted toward Mid-wicket!" }
++      : { name: "Pull Shot", line: boundary ? "Smashing through Mid-wicket!" : "Whipped through Mid-wicket!" };
++  }
++  if (res.aim === "right") {
++    return loft
++      ? { name: "Off-Drive", line: boundary ? "Sliced over Cover!" : "Lifted toward Cover!" }
++      : { name: "Cover Drive", line: boundary ? "Elegant shot to cover!" : "Pushed cleanly through Cover!" };
++  }
++  return loft
++    ? { name: "Straight Drive", line: boundary ? "Lofted down the ground!" : "Lifted back past the bowler!" }
++    : { name: "Straight Drive", line: boundary ? "Driven down the ground!" : "Punched straight down the pitch!" };
++}
++
++export const commentary = (kindOrRes, d) => {
++  const isRes = typeof kindOrRes === "object" && kindOrRes !== null;
++  const kind = isRes ? kindOrRes.kind : kindOrRes;
++  if (isRes && ["six", "four", "runs", "stopped"].includes(kind) && !kindOrRes.dab) {
++    const info = shotNameFor(kindOrRes);
++    if (info) {
++      if (kind === "stopped") return `${info.name} — Great stop in the field!`;
++      return `${info.name} — ${info.line}`;
++    }
++  }
+   const list = LINES[kind] ?? [""];
+   const line = list[Math.floor(Math.random() * list.length)];
+   return d?.name ? `${d.name.replace(/!$/, "")} — ${line}` : line;
+diff --git a/Game/src/game/shop.js b/Game/src/game/shop.js
+index 7d629e0..9568bcc 100644
+--- a/Game/src/game/shop.js
++++ b/Game/src/game/shop.js
+@@ -54,39 +54,91 @@ export const THEMES = [
+     id: "night",
+     name: "Floodlit Night",
+     price: 0,
++    arch: "bowl",
+     sky: ["#0B0F3A", "#2A2FC9"],
+     glow: "rgba(255,224,102,0.22)",
+     lights: true,
+     stands: ["#131741", "#1E2359"],
+     grass: ["#3FAE4A", "#4EC259"],
+     cushion: "#2A2FC9",
++    blurb: "Classic floodlit international bowl under starry skies",
+   },
+   {
+     id: "day",
+     name: "Sunny Day",
+     price: 300,
++    arch: "pavilion",
+     sky: ["#3E8FE0", "#BDE6FF"],
+     glow: "rgba(255,255,220,0.5)",
+     sun: true,
+     stands: ["#5B6488", "#77809E"],
+     grass: ["#4CB850", "#5CCB5F"],
+     cushion: "#E8364F",
++    blurb: "Afternoon test ground with a classic clock-tower pavilion",
++  },
++  {
++    id: "colosseum",
++    name: "County Oval",
++    price: 400,
++    arch: "arches",
++    turfPattern: "checks",
++    sky: ["#4E9FE5", "#D6EEFF"],
++    glow: "rgba(255,244,200,0.45)",
++    sun: true,
++    stands: ["#8C4A32", "#A95E42"],
++    grass: ["#47AF4F", "#59C35E"],
++    cushion: "#1D4E3E",
++    trim: "#FFE066",
++    blurb: "Heritage brick-arch oval with checkered outfield turf",
+   },
+   {
+     id: "sunset",
+-    name: "Golden Sunset",
++    name: "Harbour Sunset",
+     price: 500,
++    arch: "coastal",
+     sky: ["#2B1055", "#FF7E5F"],
+     glow: "rgba(255,180,80,0.45)",
+     sun: true,
+     stands: ["#2A1240", "#43205E"],
+     grass: ["#3F9E47", "#4DB056"],
+     cushion: "#7C3AED",
++    blurb: "Golden dusk overlooking the harbour and swaying palms",
++  },
++  {
++    id: "snow",
++    name: "Alpine Peak",
++    price: 700,
++    arch: "peaks",
++    sky: ["#0E1A3A", "#5C7BB8"],
++    glow: "rgba(200,225,255,0.3)",
++    lights: true,
++    snow: true,
++    stands: ["#1B2648", "#2A3866"],
++    grass: ["#5FAE6A", "#6FBF79"],
++    cushion: "#FFFFFF",
++    trim: "#9BE7FF",
++    blurb: "Snow-capped mountain peaks ringing a crisp winter ground",
++  },
++  {
++    id: "rooftop",
++    name: "Skyline Roof",
++    price: 850,
++    arch: "skyline",
++    sky: ["#1B1045", "#6A2C91"],
++    glow: "rgba(255,105,180,0.3)",
++    lights: true,
++    stands: ["#1E254D", "#2E386E"],
++    grass: ["#2CA565", "#39BA76"],
++    cushion: "#E8364F",
++    trim: "#3ED6B5",
++    blurb: "Rooftop arena framed by illuminated city skyscrapers",
+   },
+   {
+     id: "neon",
+     name: "Neon Arena",
+     price: 900,
++    arch: "dome",
++    turfPattern: "radial",
+     sky: ["#05010F", "#3B0A6B"],
+     glow: "rgba(62,214,181,0.3)",
+     lights: true,
+@@ -94,29 +146,82 @@ export const THEMES = [
+     stands: ["#0D0420", "#1A0838"],
+     grass: ["#1F7A4A", "#26905A"],
+     cushion: "#05010F",
++    trim: "#3ED6B5",
++    blurb: "Cyber dome with glowing roof ribs and radial turf rings",
+   },
+   {
+-    id: "snow",
+-    name: "Snowy Night",
+-    price: 700,
+-    sky: ["#0E1A3A", "#5C7BB8"],
+-    glow: "rgba(200,225,255,0.3)",
+-    lights: true,
+-    snow: true,
+-    stands: ["#1B2648", "#2A3866"],
+-    grass: ["#5FAE6A", "#6FBF79"],
+-    cushion: "#FFFFFF",
++    id: "beach",
++    name: "Tropical Beach",
++    price: 1050,
++    arch: "beach",
++    sky: ["#1FAEE0", "#A7F0FF"],
++    glow: "rgba(255,244,170,0.55)",
++    sun: true,
++    stands: ["#B8864B", "#D19E62"],
++    grass: ["#45B857", "#56CA67"],
++    cushion: "#FF5F6D",
++    trim: "#FFF4C2",
++    apron: "#F4D58D",
++    blurb: "Turquoise sea horizon, palm trees and sandy beach apron",
++  },
++  {
++    id: "sakura",
++    name: "Sakura Park",
++    price: 1200,
++    arch: "pagoda",
++    petals: true,
++    sky: ["#32194B", "#F28BA8"],
++    glow: "rgba(255,190,210,0.42)",
++    stands: ["#3A2147", "#542E63"],
++    grass: ["#3C9E5A", "#49B068"],
++    cushion: "#C81D4E",
++    trim: "#FFD1DC",
++    blurb: "Pagoda eaves and drifting cherry blossoms at twilight",
+   },
+   {
+     id: "desert",
+-    name: "Desert Dunes",
++    name: "Desert Fortress",
+     price: 1300,
++    arch: "dunes",
+     sky: ["#F7A64A", "#FFE3A3"],
+     glow: "rgba(255,240,200,0.55)",
+     sun: true,
+     stands: ["#B9773C", "#D2924F"],
+     grass: ["#6DB54E", "#7CC45A"],
+     cushion: "#7A1F3D",
++    trim: "#FFE066",
++    blurb: "Sandstone fortress battlements beside warm desert dunes",
++  },
++  {
++    id: "galaxy",
++    name: "Cosmic Arena",
++    price: 1600,
++    arch: "space",
++    stars: true,
++    lights: true,
++    turfPattern: "radial",
++    sky: ["#030417", "#1C0C4F"],
++    glow: "rgba(140,110,255,0.35)",
++    stands: ["#0E0C2E", "#1D1852"],
++    grass: ["#1C4E63", "#23627A"],
++    cushion: "#7C3AED",
++    trim: "#9BE7FF",
++    blurb: "Orbital dome beneath ringed planets and glowing starfields",
++  },
++  {
++    id: "royal",
++    name: "Royal Palace",
++    price: 2000,
++    arch: "palace",
++    lights: true,
++    turfPattern: "checks",
++    sky: ["#190B33", "#4B1C6B"],
++    glow: "rgba(255,215,90,0.38)",
++    stands: ["#5C162E", "#7A1F3D"],
++    grass: ["#2E9448", "#3AA655"],
++    cushion: "#B01E44",
++    trim: "#FFE066",
++    blurb: "Grand domed championship palace with gold-trimmed stands",
+   },
+ ];
+ 
+diff --git a/Game/src/screens/MatchScreen.jsx b/Game/src/screens/MatchScreen.jsx
+index 084cd13..9724e33 100644
+--- a/Game/src/screens/MatchScreen.jsx
++++ b/Game/src/screens/MatchScreen.jsx
+@@ -198,7 +198,7 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
+     setCallout((p) => ({ ...c, id: p.id + 1 }));
+     later(() => {
+       if (judged) setTiming({ id: Date.now(), diff: judged.diff / (judged.mult ?? 1), grade: judged.grade, why: timingWhy(res, judged) });
+-      setLine(commentary(res.kind, d));
++      setLine(commentary(res, d));
+     }, 140);
+ 
+     requestAnimationFrame(() => setSides((prev) => {
+@@ -538,7 +538,15 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
+         <p className="commentary">{line}</p>
+         {!tutorial && !(tutorial ? step === 0 : config.difficulty === "easy") && side.balls < 1 && inn === 0 && <p className="controls-hint">{CONTROLS_HINT}</p>}
+         {!(tutorial ? step === 0 : config.difficulty === "easy") && (
+-          <button className={`loft-btn ${loftMode ? "on" : ""}`} onClick={() => (sfx.click(), setLoftMode((v) => !v))}>
++          <button
++            type="button"
++            className={`loft-btn ${loftMode ? "on" : ""}`}
++            onClick={(e) => {
++              e.currentTarget.blur();
++              sfx.click();
++              setLoftMode((v) => !v);
++            }}
++          >
+             ⬆ LOFT {loftMode ? "ON" : "OFF"}
+           </button>
+         )}
+@@ -549,10 +557,25 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
+           {ZONES.map((z) => {
+             const f = superNext ? null : field[z];
+             return (
+-              <div key={z} className={`aim-zone ${f ? `guarded ${f}` : "gap"}`}>
++              <button
++                key={z}
++                type="button"
++                className={`aim-zone ${f ? `guarded ${f}` : "gap"}`}
++                onPointerDown={(e) => {
++                  e.preventDefault();
++                  e.currentTarget.setPointerCapture?.(e.pointerId);
++                  pitch.current?.press(z, e.clientY);
++                }}
++                onPointerMove={(e) => pitch.current?.move(e.clientY)}
++                onPointerUp={(e) => {
++                  e.currentTarget.blur();
++                  pitch.current?.release();
++                }}
++                onPointerCancel={() => pitch.current?.release()}
++              >
+                 <b>{z === "left" ? "◀ Left" : z === "right" ? "Right ▶" : "▲ Straight"}</b>
+                 <span>{f === "ring" ? "Ring · loft it" : f === "deep" ? "Deep · keep low" : "Gap"}</span>
+-              </div>
++              </button>
+             );
+           })}
+         </div>
+diff --git a/Game/src/screens/Progress.jsx b/Game/src/screens/Progress.jsx
+index 2997b19..69080ea 100644
+--- a/Game/src/screens/Progress.jsx
++++ b/Game/src/screens/Progress.jsx
+@@ -96,13 +96,83 @@ function Preview({ kind, item }) {
+         </linearGradient>
+       </defs>
+       <rect width="90" height="34" fill={`url(#sky-${item.id})`} />
+-      {item.sun && <circle cx="66" cy="16" r="8" fill="#FFF4C2" />}
+-      {item.lights && [14, 76].map((x) => <rect key={x} x={x - 5} y="6" width="10" height="5" rx="2" fill="#FFE066" />)}
+-      {item.snow && [8, 22, 40, 57, 70, 84].map((x, i) => <circle key={x} cx={x} cy={8 + ((i * 7) % 20)} r="1.6" fill="#fff" />)}
++      {item.stars &&
++        [
++          [10, 6],
++          [26, 11],
++          [44, 5],
++          [60, 10],
++          [78, 7],
++        ].map(([x, y]) => <circle key={x} cx={x} cy={y} r="1.1" fill="#FFFFFF" opacity="0.85" />)}
++      {item.sun && <circle cx="68" cy="14" r="7.5" fill="#FFF4C2" />}
++      {item.arch === "space" && (
++        <g>
++          <circle cx="23" cy="14" r="5" fill="#9BE7FF" opacity="0.8" />
++          <ellipse cx="23" cy="14" rx="9" ry="2.2" transform="rotate(-18 23 14)" fill="none" stroke="#FFE066" strokeWidth="1.2" />
++        </g>
++      )}
++      {item.arch === "peaks" && <polygon points="0,28 16,13 30,26 48,10 66,26 80,14 90,28" fill="#E6F2FF" opacity="0.7" />}
++      {item.arch === "dunes" && <path d="M0 28 Q22 17 45 25 T90 22 L90 30 L0 30 Z" fill="#E5A952" opacity="0.85" />}
++      {item.arch === "skyline" && (
++        <g fill="#0E1330">
++          <rect x="6" y="13" width="10" height="16" />
++          <rect x="19" y="8" width="9" height="21" />
++          <rect x="62" y="10" width="11" height="19" />
++          <rect x="75" y="15" width="9" height="14" />
++        </g>
++      )}
++      {item.arch === "pavilion" && (
++        <g fill="#F6F7FB" stroke="#0B0F3A" strokeWidth="1">
++          <polygon points="10,27 20,17 30,27" />
++          <rect x="41" y="14" width="8" height="13" />
++          <polygon points="40,14 45,8 50,14" fill="#E8364F" />
++          <polygon points="60,27 70,17 80,27" />
++        </g>
++      )}
++      {item.arch === "arches" && (
++        <g fill="#A95E42">
++          {[8, 22, 60, 74].map((x) => (
++            <path key={x} d={`M${x} 28 L${x} 20 A4 4 0 0 1 ${x + 8} 20 L${x + 8} 28 Z`} />
++          ))}
++        </g>
++      )}
++      {(item.arch === "coastal" || item.arch === "beach") && (
++        <g>
++          {item.arch === "beach" && <rect y="23" width="90" height="5" fill="#18C6E8" />}
++          <path d="M14 28 Q16 20 15 16 M15 16 L9 14 M15 16 L21 15 M75 28 Q73 20 74 16 M74 16 L68 15 M74 16 L80 14" stroke="#165B33" strokeWidth="1.8" strokeLinecap="round" fill="none" />
++        </g>
++      )}
++      {item.arch === "pagoda" && (
++        <g fill="#2A1238">
++          <path d="M8 26 L18 19 L28 26 Z" />
++          <path d="M62 26 L72 19 L82 26 Z" />
++          <circle cx="24" cy="24" r="4" fill="#FFB7C5" opacity="0.8" />
++          <circle cx="66" cy="24" r="4" fill="#FFB7C5" opacity="0.8" />
++        </g>
++      )}
++      {item.arch === "palace" && (
++        <g fill="#FFE066">
++          <path d="M12 27 Q18 14 24 27 Z" />
++          <path d="M66 27 Q72 14 78 27 Z" />
++        </g>
++      )}
++      {(item.arch === "dome" || item.arch === "space") && <path d="M2 28 Q45 4 88 28" fill="none" stroke={item.trim ?? "#3ED6B5"} strokeWidth="1.8" opacity="0.85" />}
++      {item.lights && [14, 76].map((x) => <rect key={x} x={x - 5} y="6" width="10" height="4.5" rx="2" fill="#FFE066" />)}
++      {item.snow && [8, 22, 40, 57, 70, 84].map((x, i) => <circle key={x} cx={x} cy={8 + ((i * 7) % 20)} r="1.5" fill="#fff" />)}
++      {item.petals && [12, 31, 51, 68, 82].map((x, i) => <ellipse key={x} cx={x} cy={9 + ((i * 8) % 18)} rx="2" ry="1.2" transform={`rotate(25 ${x} 12)`} fill="#FFD1DC" />)}
+       <rect y="26" width="90" height="8" fill={item.stands[1]} />
+-      <rect y="34" width="90" height="26" fill={item.grass[0]} />
+-      <rect y="42" width="90" height="7" fill={item.grass[1]} />
+-      <polygon points="40,34 50,34 58,60 32,60" fill="#D8A96A" />
++      <rect y="33" width="90" height="2" fill={item.cushion} />
++      <rect y="35" width="90" height="25" fill={item.grass[0]} />
++      {item.apron && <rect y="35" width="90" height="4" fill={item.apron} />}
++      {item.turfPattern === "radial" ? (
++        <ellipse cx="45" cy="48" rx="30" ry="11" fill="none" stroke={item.grass[1]} strokeWidth="4" opacity="0.7" />
++      ) : (
++        <>
++          <rect y="42" width="90" height="7" fill={item.grass[1]} />
++          {item.turfPattern === "checks" && [8, 26, 44, 62, 78].map((x) => <rect key={x} x={x} y="35" width="9" height="25" fill={item.grass[1]} opacity="0.35" />)}
++        </>
++      )}
++      <polygon points="40,35 50,35 58,60 32,60" fill="#D8A96A" />
+     </svg>
+   );
+ }
+diff --git a/Game/src/styles.css b/Game/src/styles.css
+index 52a743b..8dc8fea 100644
+--- a/Game/src/styles.css
++++ b/Game/src/styles.css
+@@ -1219,6 +1219,8 @@ p {
+   width: min(420px, calc(100% - 24px));
+ }
+ .aim-zone {
++  pointer-events: auto;
++  touch-action: none;
+   display: flex;
+   flex-direction: column;
+   align-items: center;
+@@ -1227,6 +1229,10 @@ p {
+   background: rgba(11, 15, 58, 0.78);
+   border: 2px solid var(--outline);
+   line-height: 1.15;
++  transition: transform 80ms ease-out;
++}
++.aim-zone:active {
++  transform: translateY(2px);
+ }
+ .aim-zone b {
+   font-family: var(--display);

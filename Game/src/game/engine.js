@@ -6,6 +6,7 @@ export const DIFFICULTY = {
     travel: [1050, 1300],
     windows: { perfect: 48, great: 132, good: 175, edge: 225 },
     runRate: [2.0, 2.2], // ~12-13 runs off 6 balls: very chaseable
+    speedMix: { slow: 0.25, steady: 0.3, medium: 0.3, fast: 0.15, express: 0 }, // mostly gentle speeds
     extraWicket: 1,
     fielders: 1,
     guideFrom: 0, // line guide shows from release
@@ -19,6 +20,7 @@ export const DIFFICULTY = {
     travel: [800, 1050],
     windows: { perfect: 34, great: 88, good: 135, edge: 180 },
     runRate: [3.9, 4.4],
+    speedMix: { slow: 0.1, steady: 0.2, medium: 0.35, fast: 0.25, express: 0.1 },
     extraWicket: 0,
     fielders: 1,
     guideFrom: 0.25,
@@ -32,6 +34,7 @@ export const DIFFICULTY = {
     travel: [600, 850],
     windows: { perfect: 28, great: 76, good: 108, edge: 140 },
     runRate: [3.5, 3.9],
+    speedMix: { slow: 0, steady: 0.15, medium: 0.3, fast: 0.35, express: 0.2 }, // mostly quick, so you have to judge it
     extraWicket: 0,
     fielders: 3,
     guideFrom: "bounce", // only after it pitches
@@ -40,6 +43,15 @@ export const DIFFICULTY = {
     risk: 0.8,
     timingRing: false,
   },
+};
+
+/** Ball speeds: how much each tier scales the flight time (lower = faster). */
+export const SPEED_TIERS = {
+  slow: { label: "Slow", mult: 1.25 },
+  steady: { label: "Steady", mult: 1.1 },
+  medium: { label: "Medium", mult: 1 },
+  fast: { label: "Fast", mult: 0.9 },
+  express: { label: "Express", mult: 0.8 },
 };
 
 export const OVER_OPTIONS = [1, 2, 3];
@@ -72,6 +84,57 @@ export const DELIVERY_NAMES = {
 
 const PACE_MIX = { good: 0.24, outswing: 0.14, inswing: 0.14, yorker: 0.12, bouncer: 0.12, slower: 0.1, wide: 0.08, fulltoss: 0.06 };
 const SPIN_MIX = { offbreak: 0.24, legbreak: 0.24, googly: 0.14, topspin: 0.14, armball: 0.12, flighted: 0.12 };
+
+/**
+ * Bowler personalities. Each style has its own mix of deliveries, a pace multiplier
+ * and a field habit (ring = fielders close in, deep = back on the rope).
+ */
+export const BOWLER_STYLES = {
+  pace: {
+    id: "pace", kind: "pace", name: "Pace attack", icon: "⚡", blurb: "Quick, with the odd bouncer", speedMult: 0.94, fieldBias: null,
+    mix: { good: 0.28, outswing: 0.1, inswing: 0.1, yorker: 0.08, bouncer: 0.22, slower: 0.1, wide: 0.06, fulltoss: 0.06 },
+  },
+  swing: {
+    id: "swing", kind: "pace", name: "Swing bowler", icon: "🌬️", blurb: "Curves it both ways", speedMult: 1, fieldBias: "ring",
+    mix: { good: 0.18, outswing: 0.3, inswing: 0.3, yorker: 0.06, bouncer: 0.04, slower: 0.06, wide: 0.04, fulltoss: 0.02 },
+  },
+  yorker: {
+    id: "yorker", kind: "pace", name: "Death bowler", icon: "🎯", blurb: "Yorkers and slower balls", speedMult: 0.96, fieldBias: "deep",
+    mix: { good: 0.1, outswing: 0.05, inswing: 0.05, yorker: 0.34, bouncer: 0.06, slower: 0.24, wide: 0.1, fulltoss: 0.06 },
+  },
+  spin: {
+    id: "spin", kind: "spin", name: "Spin wizard", icon: "🌀", blurb: "Turns it both ways", speedMult: 1, fieldBias: "ring",
+    mix: { offbreak: 0.28, legbreak: 0.28, googly: 0.14, topspin: 0.1, armball: 0.1, flighted: 0.1 },
+  },
+  flight: {
+    id: "flight", kind: "spin", name: "Flight spinner", icon: "☁️", blurb: "Loopy and tempting", speedMult: 1.08, fieldBias: "deep",
+    mix: { flighted: 0.34, topspin: 0.2, armball: 0.16, offbreak: 0.15, legbreak: 0.15 },
+  },
+  mystery: {
+    id: "mystery", kind: "spin", name: "Mystery spinner", icon: "🎭", blurb: "Googlies and tricks", speedMult: 1, fieldBias: "ring",
+    mix: { googly: 0.34, legbreak: 0.22, offbreak: 0.2, armball: 0.14, topspin: 0.1 },
+  },
+};
+
+const PACE_STYLES = ["pace", "swing", "yorker"];
+const SPIN_STYLES = ["spin", "flight", "mystery"];
+const hashOf = (s) => [...String(s ?? "")].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+
+/** Each team always bowls the same way: one pace style and one spin style. */
+export function attackFor(teamId) {
+  if (!teamId) return { pace: BOWLER_STYLES.pace, spin: BOWLER_STYLES.spin };
+  const h = hashOf(teamId);
+  return {
+    pace: BOWLER_STYLES[PACE_STYLES[h % PACE_STYLES.length]],
+    spin: BOWLER_STYLES[SPIN_STYLES[Math.floor(h / 3) % SPIN_STYLES.length]],
+  };
+}
+
+/** Who bowls this over. The last over of a match goes to the death bowler. */
+export function bowlerForOver(attack, kind, over, totalOvers) {
+  if (kind === "pace" && totalOvers >= 2 && over === totalOvers - 1) return BOWLER_STYLES.yorker;
+  return attack[kind];
+}
 
 /** Small seeded random generator (Daily Challenge: same balls for everyone). */
 export function seededRng(seed) {
@@ -114,13 +177,17 @@ export function lengthOf(d) {
  * The ball's sideways path: release (startX) → pitch (pitchLine) → batter (line).
  * Swing bends it in the air, spin changes direction after the bounce.
  */
-export function createDelivery(difficultyKey, { bowler = "pace", superBall = false, rng = Math.random, speed = 1, type: forcedType } = {}) {
+export function createDelivery(difficultyKey, { bowler = "pace", superBall = false, rng = Math.random, speed = 1, type: forcedType, mix } = {}) {
   const r = (a, b) => a + rng() * (b - a);
   const anyZone = () => [r(-22, -12), r(-7, 7), r(12, 22)][Math.floor(rng() * 3)];
   const d = DIFFICULTY[difficultyKey];
-  const type = forcedType ?? pick(bowler === "spin" ? SPIN_MIX : PACE_MIX, rng);
+  const type = forcedType ?? pick(mix ?? (bowler === "spin" ? SPIN_MIX : PACE_MIX), rng);
 
-  let travel = r(d.travel[0], d.travel[1]) * speed;
+  // ball speed: one of five tiers, weighted by difficulty (the slower ball keeps its own pace; spin varies less)
+  const tierKey = pick(d.speedMix, rng);
+  const tier = SPEED_TIERS[tierKey];
+  const tierMult = forcedType === "slower" || type === "slower" ? 1 : bowler === "spin" ? 1 + (tier.mult - 1) * 0.6 : tier.mult;
+  let travel = r(d.travel[0], d.travel[1]) * speed * tierMult;
   let bounceAt = r(0.5, 0.62);
   let bounceHeight = r(22, 34);
   let line = anyZone();
@@ -204,6 +271,8 @@ export function createDelivery(difficultyKey, { bowler = "pace", superBall = fal
     bounceHeight = Math.max(bounceHeight, 26);
   }
 
+  // release angle: from the left or the right of the stumps, so the ball can come in on a diagonal
+  const startX = (rng() < 0.5 ? -1 : 1) * (bowler === "spin" ? r(6, 14) : r(10, 22));
   const zone = zoneOf(line);
   // Easy & Medium: the guide never changes its mind, so it shows the final direction from the start.
   // Only Hard keeps the late swing/turn surprise.
@@ -216,7 +285,9 @@ export function createDelivery(difficultyKey, { bowler = "pace", superBall = fal
     runup,
     bounceAt,
     bounceHeight,
-    startX: bowler === "spin" ? 10 : 18,
+    startX,
+    speedTier: tierKey,
+    speedLabel: type === "slower" ? "Slow" : tier.label,
     pitchLine,
     line,
     swing,
@@ -236,7 +307,7 @@ export function ballLineAt(d, u) {
   const ub = Math.min(d.bounceAt, 1);
   if (u <= ub) {
     const k = u / ub;
-    return d.startX + (d.pitchLine - d.startX) * k + d.swing * Math.sin(Math.PI * k) * 0.5;
+    return d.startX + (d.pitchLine - d.startX) * k + d.swing * Math.sin(Math.PI * k) * 0.8;
   }
   const k = (u - ub) / Math.max(0.05, 1 - ub);
   return d.pitchLine + (d.line - d.pitchLine) * k;
@@ -259,7 +330,7 @@ export function judge(diff, difficultyKey, mult = 1) {
   else if (a <= w.great) grade = "great";
   else if (a <= w.good) grade = "good";
   else if (a <= w.edge) grade = "edge";
-  return { grade, early: diff < 0, diff };
+  return { grade, early: diff < 0, diff, mult };
 }
 
 /** How much easier the timing is for this shot choice. */
@@ -346,14 +417,16 @@ export function makeTarget(difficultyKey, balls, rng = Math.random) {
   return Math.max(6, Math.round(balls * (d.runRate[0] + rng() * (d.runRate[1] - d.runRate[0]))));
 }
 
-/** Random field for the first over: zone → "ring" | "deep". */
-export function randomField(difficultyKey, rng = Math.random) {
+const ringChance = (bias) => (bias === "ring" ? 0.75 : bias === "deep" ? 0.25 : 0.5);
+
+/** Random field for the first over: zone → "ring" | "deep". bias = the bowler's field habit. */
+export function randomField(difficultyKey, rng = Math.random, bias = null) {
   const n = DIFFICULTY[difficultyKey].fielders;
   const zones = [...ZONES];
   const field = {};
   for (let i = 0; i < n; i++) {
     const z = zones.splice(Math.floor(rng() * zones.length), 1)[0];
-    field[z] = rng() < 0.5 ? "ring" : "deep";
+    field[z] = rng() < ringChance(bias) ? "ring" : "deep";
   }
   return field;
 }
@@ -362,7 +435,7 @@ export function randomField(difficultyKey, rng = Math.random) {
  * The captain's field for the next over, based on where you scored.
  * history: [{ aim, shot, runs }] for recent balls.
  */
-export function captainField(difficultyKey, history, rng = Math.random) {
+export function captainField(difficultyKey, history, rng = Math.random, bias = null) {
   const n = DIFFICULTY[difficultyKey].fielders;
   const score = { left: 0, straight: 0, right: 0 };
   const lofted = { left: 0, straight: 0, right: 0 };
@@ -375,7 +448,7 @@ export function captainField(difficultyKey, history, rng = Math.random) {
   const field = {};
   order.slice(0, n).forEach((z) => {
     field[z] = lofted[z] > 0 && lofted[z] >= (history.filter((b) => b.aim === z).length - lofted[z]) ? "deep" : "ring";
-    if (score[z] === 0) field[z] = rng() < 0.5 ? "ring" : "deep";
+    if (score[z] === 0) field[z] = rng() < ringChance(bias) ? "ring" : "deep";
   });
   const top = order[0];
   const msg = score[top] > 0 ? `Captain moves a ${field[top] === "deep" ? "deep" : "ring"} fielder to ${ZONE_LABEL[top].toUpperCase()}` : null;
@@ -398,7 +471,35 @@ const LINES = {
   left: ["Left alone.", "Watched it go by."],
 };
 
-export const commentary = (kind, d) => {
+export function shotNameFor(res) {
+  if (!res?.aim || res.shot === "defend" || res.shot === "none") return null;
+  const loft = res.shot === "loft";
+  const boundary = res.kind === "six" || res.kind === "four";
+  if (res.aim === "left") {
+    return loft
+      ? { name: "On-Drive", line: boundary ? "Lifted over Mid-wicket!" : "Lofted toward Mid-wicket!" }
+      : { name: "Pull Shot", line: boundary ? "Smashing through Mid-wicket!" : "Whipped through Mid-wicket!" };
+  }
+  if (res.aim === "right") {
+    return loft
+      ? { name: "Off-Drive", line: boundary ? "Sliced over Cover!" : "Lifted toward Cover!" }
+      : { name: "Cover Drive", line: boundary ? "Elegant shot to cover!" : "Pushed cleanly through Cover!" };
+  }
+  return loft
+    ? { name: "Straight Drive", line: boundary ? "Lofted down the ground!" : "Lifted back past the bowler!" }
+    : { name: "Straight Drive", line: boundary ? "Driven down the ground!" : "Punched straight down the pitch!" };
+}
+
+export const commentary = (kindOrRes, d) => {
+  const isRes = typeof kindOrRes === "object" && kindOrRes !== null;
+  const kind = isRes ? kindOrRes.kind : kindOrRes;
+  if (isRes && ["six", "four", "runs", "stopped"].includes(kind) && !kindOrRes.dab) {
+    const info = shotNameFor(kindOrRes);
+    if (info) {
+      if (kind === "stopped") return `${info.name} — Great stop in the field!`;
+      return `${info.name} — ${info.line}`;
+    }
+  }
   const list = LINES[kind] ?? [""];
   const line = list[Math.floor(Math.random() * list.length)];
   return d?.name ? `${d.name.replace(/!$/, "")} — ${line}` : line;

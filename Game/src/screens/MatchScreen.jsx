@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import PitchView from "../components/PitchView";
 import Icon from "../components/Icon";
-import { createDelivery, calloutFor, commentary, seededRng, ZONES, randomField, captainField } from "../game/engine";
+import { encodeChallenge } from "../game/friends";
+import { online } from "../game/online";
+import { poki } from "../game/poki";
+import { RaceBoard } from "./Online";
+import { DIFFICULTY, createDelivery, calloutFor, commentary, seededRng, ZONES, randomField, captainField, attackFor, bowlerForOver } from "../game/engine";
 import { levelInfo } from "../game/progression";
 import { sfx, music } from "../game/audio";
 import { store } from "../game/storage";
@@ -18,17 +22,20 @@ import { useStore } from "../useStore";
  */
 export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
   const { settings, profile } = useStore();
-  const rng = useRef(config.seed ? seededRng(config.seed) : Math.random);
+  const rng = useRef(config.seed != null ? seededRng(config.seed) : Math.random);
   const endless = config.mode === "endless";
+  const twoPlayer = config.innings.length > 1; // duel or party game: two people bat in turn
   const pitch = useRef(null);
   const timers = useRef([]);
 
   const fresh = () => ({ runs: 0, wkts: 0, balls: 0, log: [], fours: 0, sixes: 0, perfects: 0, streak: 0, bestStreak: 0, gaps: 0, combo: 0 });
   const [field, setField] = useState({});
   const [bowlerType, setBowlerType] = useState(null);
+  const [bowlerStyle, setBowlerStyle] = useState(null);
   const fieldRef = useRef({});
   const history = useRef([]);
   const bowlerStart = useRef(rng.current() < 0.5 ? 0 : 1);
+  const attack = useRef(attackFor(config.opponentId)); // this opponent's bowling styles
   const [timing, setTiming] = useState(null);
   const [inn, setInn] = useState(0);
   const [sides, setSides] = useState([fresh(), fresh()]);
@@ -37,7 +44,7 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
   const [superNext, setSuperNext] = useState(false);
   const [callout, setCallout] = useState(
     config.stageLabel
-      ? { id: 0, title: config.stageLabel.toUpperCase(), tone: "gold", big: false, sub: `vs ${config.opponentName}` }
+      ? { id: 0, title: config.stageLabel.toUpperCase(), tone: "gold", big: false, sub: `vs ${config.opponentName} · ${attack.current.pace.name} & ${attack.current.spin.name}` }
       : config.mode === "daily"
         ? { id: 0, title: "DAILY CHALLENGE", tone: "gold", big: false, sub: `Chase ${config.innings[0].target} · same for everyone today` }
         : endless
@@ -58,11 +65,27 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
 
   const side = sides[inn];
   const ballsLeft = config.balls - side.balls;
-  const chasing = target != null && (config.mode !== "duel" || inn === 1);
+  const chasing = target != null && (!twoPlayer || inn === 1);
   const need = chasing ? Math.max(0, target - side.runs) : null;
   const pressure = chasing && status === "playing" && need > 0 && ballsLeft > 0 && ballsLeft <= 3 && need / ballsLeft >= 2.5;
 
   const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
+  const race = config.mode === "race";
+  // extra wicket from a rewarded ad (single-player modes, once per match)
+  const [extraW, setExtraW] = useState(0);
+  const extraRef = useRef(0);
+  const maxW = config.wickets + extraW;
+  const canRevive = ["quick", "tour", "endless"].includes(config.mode) && poki.hasAds();
+  // Poki: tell the SDK when real gameplay is happening
+  useEffect(() => {
+    if (status === "playing" && !paused) poki.gameplayStart();
+    else poki.gameplayStop();
+  }, [status, paused]);
+  useEffect(() => () => poki.gameplayStop(), []);
+  // online race: tell the room my score after every ball
+  useEffect(() => {
+    if (race && status === "playing") online.sendScore(sides[0], false);
+  }, [race, sides, status]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   const bowlNext = useCallback(() => {
@@ -79,23 +102,31 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
     const over = Math.floor(bowled / 6);
     const speed = endless ? Math.max(0.55, Math.pow(0.95, over)) : 1;
     const bowler = (over + bowlerStart.current) % 2 === 0 ? "pace" : "spin";
+    const style = bowlerForOver(attack.current, bowler, over, config.balls / 6);
     // new over: new bowler, captain sets the field
     if (bowled % 6 === 0) {
       let msg = null;
-      if (bowled === 0) fieldRef.current = randomField(config.difficulty, rng.current);
+      if (bowled === 0) fieldRef.current = randomField(config.difficulty, rng.current, style.fieldBias);
       else {
-        const cap = captainField(config.difficulty, history.current.slice(-12), rng.current);
+        const cap = captainField(config.difficulty, history.current.slice(-12), rng.current, style.fieldBias);
         fieldRef.current = cap.field;
         msg = cap.msg;
       }
       setField(fieldRef.current);
       setBowlerType(bowler);
-      if (bowled > 0) setLine(`Over ${over + 1}: ${bowler === "spin" ? "spinner" : "fast bowler"} on.${msg ? ` ${msg}!` : ""}`);
+      setBowlerStyle(style);
+      if (bowled > 0) {
+        setLine(`Over ${over + 1}: ${style.name} on.${msg ? ` ${msg}!` : ""}`);
+        // bowling change: say who's coming on before the first ball
+        setCallout((p) => ({ id: p.id + 1, title: `${style.icon} ${style.name.toUpperCase()}`, tone: "white", big: false, sub: style.blurb }));
+      } else setLine(`${style.icon} ${style.name} opens the bowling.`);
     }
-    const d = createDelivery(config.difficulty, { bowler, superBall: L.superNext, rng: rng.current, speed });
+    // seeded games (daily, challenge codes): ball N is always the same ball, whatever the player did before
+    const ballRng = config.seed != null ? seededRng(`${config.seed}:${L.inn}:${bowled}`) : rng.current;
+    const d = createDelivery(config.difficulty, { bowler, mix: style.mix, superBall: L.superNext, rng: ballRng, speed: speed * style.speedMult });
     d.field = fieldRef.current;
     pitch.current?.bowl(d);
-  }, [config.difficulty, endless, tutorial]);
+  }, [config.difficulty, config.balls, config.seed, endless, tutorial]);
 
   // first ball
   useEffect(() => {
@@ -110,6 +141,21 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
     else music.stop();
     return () => music.stop();
   }, [musicOn, status, paused]);
+
+  // Space, P or Esc pause / resume (only while batting, not on result or break screens)
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!["Space", "KeyP", "Escape"].includes(e.code) || e.repeat) return;
+      if (e.target instanceof HTMLInputElement) return;
+      const st = live.current.status;
+      if (st !== "playing") return;
+      e.preventDefault();
+      sfx.click();
+      setPaused((p) => !p);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // auto-pause when tab hidden
   useEffect(() => {
@@ -151,8 +197,8 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
     // spread the screen updates over a few frames so the hit itself stays smooth
     setCallout((p) => ({ ...c, id: p.id + 1 }));
     later(() => {
-      if (judged) setTiming({ id: Date.now(), diff: judged.diff, grade: judged.grade });
-      setLine(commentary(res.kind, d));
+      if (judged) setTiming({ id: Date.now(), diff: judged.diff / (judged.mult ?? 1), grade: judged.grade, why: timingWhy(res, judged) });
+      setLine(commentary(res, d));
     }, 140);
 
     requestAnimationFrame(() => setSides((prev) => {
@@ -195,8 +241,13 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
   const onDone = () => {
     const L = live.current;
     const s = L.sides[L.inn];
-    const chased = L.target != null && (config.mode !== "duel" || L.inn === 1) && s.runs >= L.target;
-    const closed = s.wkts >= config.wickets || (!endless && s.balls >= config.balls);
+    const chased = L.target != null && (!twoPlayer || L.inn === 1) && s.runs >= L.target;
+    const allOut = s.wkts >= config.wickets + extraRef.current;
+    const closed = allOut || (!endless && s.balls >= config.balls);
+    if (!chased && allOut && canRevive && extraRef.current === 0 && (endless || s.balls < config.balls)) {
+      setStatus("revive"); // offer one more wicket for a short ad
+      return;
+    }
     if (!chased && !closed) {
       later(bowlNext, 650);
       return;
@@ -213,7 +264,24 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
   const finish = (allSides, tgt) => {
     setStatus("over");
     const s = allSides[live.current.inn];
-    if (config.mode !== "duel") {
+    if (race) {
+      online.sendScore(s, true);
+      s.runs > 0 ? sfx.win() : sfx.lose();
+      later(() => onContinue?.(), 1400);
+      return;
+    }
+    if (config.mode === "chSet") {
+      sfx.win();
+      setResult({
+        won: true,
+        title: `YOU SCORED ${s.runs}`,
+        sub: `${s.runs}/${s.wkts} off ${s.balls} balls. Send this code to a friend: they get the exact same balls and must beat ${s.runs}.`,
+        stats: s,
+        code: encodeChallenge({ ...config.challenge, runs: s.runs, wkts: s.wkts }),
+      });
+      return;
+    }
+    if (!twoPlayer) {
       const won = !endless && s.runs >= tgt;
       const hadPlayed = store.get().stats.matches > 0;
       const prevEndless = store.get().profile.endlessBest;
@@ -253,7 +321,18 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
         won,
         margin,
         trophy,
-        title: trophy ? "CHAMPIONS!" : won ? (config.mode === "daily" ? "DAILY DONE!" : "YOU WON!") : "SO CLOSE!",
+        title: trophy
+          ? "CHAMPIONS!"
+          : config.mode === "chAcc"
+            ? won
+              ? "CHALLENGE BEATEN!"
+              : "CHALLENGE LOST"
+            : won
+              ? config.mode === "daily"
+                ? "DAILY DONE!"
+                : "YOU WON!"
+              : "SO CLOSE!",
+        code: config.mode === "chAcc" ? encodeChallenge({ ...config.challenge, runs: s.runs, wkts: s.wkts }) : null,
         sub: won
           ? `Chased ${tgt} with ${config.balls - s.balls} ball${config.balls - s.balls === 1 ? "" : "s"} to spare`
           : `Fell short by ${tgt - s.runs} run${tgt - s.runs === 1 ? "" : "s"}`,
@@ -279,6 +358,7 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
             : `${p2} chased ${a + 1} with ${config.balls - allSides[1].balls} balls left`,
         stats: allSides[1].runs > allSides[0].runs ? allSides[1] : allSides[0],
         duel: [a, b],
+        party: { a, b, aW: allSides[0].wkts, bW: allSides[1].wkts },
       });
     }
   };
@@ -303,6 +383,7 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
 
   return (
     <div className={`match ${pressure ? "pressure" : ""}`}>
+      {race && <RaceBoard inMatch />}
       <PitchView
         ref={pitch}
         difficulty={config.difficulty}
@@ -350,10 +431,16 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
             </div>
             {superNext && <div className="super-chip">⚡ SUPER BALL READY</div>}
 
+            {bowlerStyle && (
+              <div className="bowler-label" key={bowlerStyle.id}>
+                {bowlerStyle.icon} {bowlerStyle.name}
+                <small>{bowlerStyle.blurb}</small>
+              </div>
+            )}
             <div className="over-dots" aria-label="This over">
               {bowlerType && (
-                <span className={`bowler-mini ${bowlerType}`} title={bowlerType === "spin" ? "Spin bowler" : "Pace bowler"}>
-                  {bowlerType === "spin" ? "🌀" : "⚡"}
+                <span className={`bowler-mini ${bowlerType}`} title={bowlerStyle ? `${bowlerStyle.name}: ${bowlerStyle.blurb}` : bowlerType === "spin" ? "Spin bowler" : "Pace bowler"}>
+                  {bowlerStyle?.icon ?? (bowlerType === "spin" ? "🌀" : "⚡")}
                 </span>
               )}
               {Array.from({ length: 6 }, (_, i) => {
@@ -407,7 +494,7 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
             <div className="card target">
               <Icon name="star" size={18} className="amber" />
               <span>
-                Best {Math.max(profile.endlessBest, 0)} · Speed Lv {Math.floor(side.balls / 6) + 1} · {config.wickets - side.wkts} wkts left
+                Best {Math.max(profile.endlessBest, 0)} · Speed Lv {Math.floor(side.balls / 6) + 1} · {maxW - side.wkts} wkts left
               </span>
             </div>
           </div>
@@ -423,7 +510,7 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
             <div className="card target">
               <Icon name="flag" size={18} className="amber" />
               <span>
-                Setting a target · {ballsLeft} balls left · {config.wickets - side.wkts} wkts
+                {race ? "Race" : config.mode === "chSet" ? "Set your score" : "Setting a target"} · {ballsLeft} balls left · {maxW - side.wkts} wkts
               </span>
             </div>
           </div>
@@ -447,30 +534,82 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
       </section>
 
       <footer className="hud-bottom">
-        {timing && <TimingMeter key={timing.id} diff={timing.diff} grade={timing.grade} windows={config.windows} />}
+        {timing && <TimingMeter key={timing.id} diff={timing.diff} grade={timing.grade} why={timing.why} difficulty={config.difficulty} />}
         <p className="commentary">{line}</p>
         {!tutorial && !(tutorial ? step === 0 : config.difficulty === "easy") && side.balls < 1 && inn === 0 && <p className="controls-hint">{CONTROLS_HINT}</p>}
         {!(tutorial ? step === 0 : config.difficulty === "easy") && (
-          <button className={`loft-btn ${loftMode ? "on" : ""}`} onClick={() => (sfx.click(), setLoftMode((v) => !v))}>
+          <button
+            type="button"
+            className={`loft-btn ${loftMode ? "on" : ""}`}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              sfx.click();
+              setLoftMode((v) => !v);
+            }}
+          >
             ⬆ LOFT {loftMode ? "ON" : "OFF"}
           </button>
         )}
         {(tutorial ? step === 0 : config.difficulty === "easy") ? (
-          <div className="easy-bar">⚡ EASY: just tap when the ring turns green — we pick the shot</div>
+          <div className="easy-bar">⚡ EASY: {IS_TOUCH ? "just tap" : "press ↑ (or tap)"} when the ring turns green — we pick the shot</div>
         ) : (
         <div className="aim-bar" aria-label="Aim zones">
           {ZONES.map((z) => {
             const f = superNext ? null : field[z];
             return (
-              <div key={z} className={`aim-zone ${f ? `guarded ${f}` : "gap"}`}>
+              <button
+                key={z}
+                type="button"
+                className={`aim-zone ${f ? `guarded ${f}` : "gap"}`}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  e.currentTarget.setPointerCapture?.(e.pointerId);
+                  pitch.current?.press(z, e.clientY);
+                }}
+                onPointerMove={(e) => pitch.current?.move(e.clientY)}
+                onPointerUp={(e) => {
+                  e.currentTarget.blur();
+                  pitch.current?.release();
+                }}
+                onPointerCancel={() => pitch.current?.release()}
+              >
                 <b>{z === "left" ? "◀ Left" : z === "right" ? "Right ▶" : "▲ Straight"}</b>
                 <span>{f === "ring" ? "Ring · loft it" : f === "deep" ? "Deep · keep low" : "Gap"}</span>
-              </div>
+              </button>
             );
           })}
         </div>
         )}
       </footer>
+
+      {status === "revive" && (
+        <div className="overlay">
+          <div className="modal">
+            <h2 className="modal-title">All out?</h2>
+            <p className="modal-sub">Watch a short ad to get <b>one more wicket</b> and keep batting.</p>
+            <button
+              className="btn btn-amber wide"
+              onClick={async () => {
+                sfx.click();
+                const ok = await poki.rewardedBreak();
+                const L = live.current;
+                if (ok) {
+                  extraRef.current = 1;
+                  setExtraW(1);
+                  setCallout((p) => ({ id: p.id + 1, title: "EXTRA WICKET!", tone: "gold", big: false, sub: "Back in, keep going" }));
+                  setStatus("playing");
+                  later(bowlNext, 900);
+                } else finish(L.sides, L.target);
+              }}
+            >
+              <Icon name="tv" /> Watch ad · +1 wicket
+            </button>
+            <button className="btn btn-dark wide" onClick={() => (sfx.click(), finish(live.current.sides, live.current.target))}>
+              No thanks
+            </button>
+          </div>
+        </div>
+      )}
 
       {status === "break" && (
         <div className="overlay">
@@ -497,7 +636,7 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
             <button className="btn btn-amber wide" onClick={() => (sfx.click(), setPaused(false))}>
               <Icon name="play" /> Resume
             </button>
-            {config.mode !== "tour" && (
+            {!["tour", "party", "race"].includes(config.mode) && (
               <button className="btn btn-dark wide" onClick={onRestart}>
                 <Icon name="replay" /> Restart
               </button>
@@ -526,8 +665,8 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
           result={result}
           mode={config.mode}
           onAgain={onRestart}
-          onMenu={config.mode === "tour" ? () => onContinue?.(result.won, result.margin) : onExit}
-          onContinue={() => onContinue?.(result.won, result.margin)}
+          onMenu={config.mode === "tour" || config.mode === "party" ? () => onContinue?.(result.won, result.margin, result.party) : onExit}
+          onContinue={() => onContinue?.(result.won, result.margin, result.party)}
         />
       )}
     </div>
@@ -541,7 +680,7 @@ const TUTORIAL = [
   {
     title: "TIMING",
     touch: "Tap anywhere when the ring turns green.",
-    keys: "Press Space when the ring turns green.",
+    keys: "Press ↑ (or W) when the ring turns green.",
     pass: contact,
     fail: (r, d, j) => (j ? (j.early ? "A bit early — wait for green." : "A bit late — tap as it turns green.") : "Tap when the ring is green!"),
   },
@@ -571,7 +710,7 @@ const TUTORIAL = [
 const CONTROLS_HINT =
   IS_TOUCH
     ? "Tap side = direction · Swipe ↑ or LOFT = six shot · Swipe ↓ = defend"
-    : "← ↑ → = direction · Shift or L = loft · ↓ = defend";
+    : "← ↑ → (or A W D) = direction · Shift or L = loft · ↓ = defend · Space = pause";
 
 function targetText(need, ballsLeft, status) {
   if (need === 0) return "Target reached!";
@@ -611,12 +750,13 @@ function ResultCard({ result, mode, onAgain, onMenu, onContinue }) {
         <div className="result-icon">{result.won ? <Icon name="trophy" size={56} /> : <BrokenStumps />}</div>
         <h2 className="result-title">{result.title}</h2>
         <p className="result-sub">{result.sub}</p>
-        {mode === "duel" && result.duel && (
+        {result.code && <ChallengeCode code={result.code} again={mode === "chAcc"} />}
+        {result.duel && (
           <p className="result-duel">
             {result.duel[0]} <span>vs</span> {result.duel[1]}
           </p>
         )}
-        {mode !== "duel" && (
+        {!result.duel && (
           <div className="result-stats">
             <div>
               <b>{result.stats.sixes}</b>
@@ -633,9 +773,9 @@ function ResultCard({ result, mode, onAgain, onMenu, onContinue }) {
           </div>
         )}
         {result.award && <Rewards award={result.award} />}
-        {mode === "tour" ? (
+        {mode === "tour" || mode === "party" ? (
           <button className="btn btn-amber wide" onClick={onContinue}>
-            <Icon name="trophy" /> Continue tournament
+            <Icon name="trophy" /> {mode === "party" ? "Back to the party" : "Continue tournament"}
           </button>
         ) : (
           <button className="btn btn-amber wide" onClick={onAgain}>
@@ -646,6 +786,31 @@ function ResultCard({ result, mode, onAgain, onMenu, onContinue }) {
           <Icon name="home" /> Menu
         </button>
       </div>
+    </div>
+  );
+}
+
+function ChallengeCode({ code, again }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    const text = `Beat my SimpCrick8 score! Open SimpCrick8 → Friends → Enter code: ${code}`;
+    const done = () => {
+      setCopied(true);
+      sfx.click();
+    };
+    try {
+      navigator.clipboard.writeText(text).then(done, done);
+    } catch {
+      done();
+    }
+  };
+  return (
+    <div className="challenge-code">
+      <small>{again ? "Challenge them back with your score" : "Your challenge code"}</small>
+      <b>{code}</b>
+      <button className="btn btn-dark" onClick={copy}>
+        <Icon name="check" /> {copied ? "Copied!" : "Copy code"}
+      </button>
     </div>
   );
 }
@@ -662,18 +827,53 @@ function BrokenStumps() {
   );
 }
 
-function TimingMeter({ diff, grade }) {
-  // -200ms (early) .. +200ms (late)
-  const pos = Math.max(-1, Math.min(1, diff / 200));
-  const ms = Math.round(Math.abs(diff));
-  const label = grade === "perfect" ? "PERFECT" : `${ms} ms ${diff < 0 ? "early" : "late"}`;
+// what the player reads after each shot: words, not milliseconds
+const TIMING_WORDS = {
+  perfect: () => "PERFECT",
+  great: (early) => (early ? "GREAT · EARLY" : "GREAT · LATE"),
+  good: (early) => (early ? "EARLY" : "LATE"),
+  edge: (early) => (early ? "TOO EARLY" : "TOO LATE"),
+  miss: (early) => (early ? "WAY TOO EARLY" : "WAY TOO LATE"),
+};
+
+/**
+ * Horizontal timing bar just above the batter: left = early, right = late.
+ * Coloured blocks are this difficulty's real timing windows; a pointer drops on where you hit.
+ */
+/** A 2–3 word reason when the result doesn't match the timing (null when it does). */
+function timingWhy(res, judged) {
+  const good = judged.grade === "perfect" || judged.grade === "great";
+  const k = res.kind;
+  // the real cause first (fielders), so it always agrees with the big pop-up
+  if (good && res.cutOff) return "Fielder there";
+  if (good && k === "stopped") return "Close fielder";
+  if (res.wrongLine || (good && res.match === false && !["six", "four"].includes(k))) return "Wrong direction";
+  if (good && k === "deepCaught") return "Caught in the deep";
+  if (good && k === "topEdge") return "Top edge";
+  if (good && k === "bowled" && res.dugOut) return "Yorker!";
+  if (judged.grade === "great" && k === "six") return "Lucky!";
+  if (judged.grade === "good" && (k === "four" || k === "six")) return "Lucky!";
+  return null;
+}
+
+function TimingMeter({ diff, grade, why, difficulty }) {
+  const w = DIFFICULTY[difficulty]?.windows ?? DIFFICULTY.medium.windows;
+  const span = w.edge * 1.3; // half the bar
+  const pct = (ms) => 50 + (Math.max(-span, Math.min(span, ms)) / span) * 50;
+  // [from, to, colour] blocks, from the far-early end to the far-late end
+  const edges = [-span, -w.edge, -w.good, -w.great, -w.perfect, w.perfect, w.great, w.good, w.edge, span];
+  const cols = ["#d8202f", "#ff4d5d", "#ff9a2e", "#ffd23c", "#2fbf71", "#ffd23c", "#ff9a2e", "#ff4d5d", "#d8202f"];
+  const at = pct(diff);
   return (
-    <div className={`timing ${grade}`}>
-      <div className="timing-bar">
-        <i className="timing-sweet" />
-        <i className="timing-mark" style={{ left: `${50 + pos * 50}%` }} />
+    <div className={`htiming ${grade}`} aria-live="polite">
+      <div className="htiming-bar">
+        {cols.map((c, i) => (
+          <i key={i} style={{ left: `${pct(edges[i])}%`, width: `${pct(edges[i + 1]) - pct(edges[i])}%`, background: c }} />
+        ))}
+        <span className="htiming-pointer" style={{ left: `${at}%` }} />
       </div>
-      <span>{label}</span>
+      <b className="htiming-word">{TIMING_WORDS[grade]?.(diff < 0) ?? ""}</b>
+      {why && <small className="htiming-why">{why}</small>}
     </div>
   );
 }
