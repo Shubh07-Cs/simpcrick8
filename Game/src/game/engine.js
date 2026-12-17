@@ -15,18 +15,19 @@ export const DIFFICULTY = {
     risk: 0.4, // how often mistakes get punished (catches, edges)
     timingRing: true,
   },
+  // Medium sits halfway between Easy and Hard on every setting
   medium: {
     label: "Medium",
-    travel: [800, 1050],
-    windows: { perfect: 34, great: 88, good: 135, edge: 180 },
-    runRate: [3.9, 4.4],
-    speedMix: { slow: 0.1, steady: 0.2, medium: 0.35, fast: 0.25, express: 0.1 },
+    travel: [825, 1075],
+    windows: { perfect: 38, great: 104, good: 142, edge: 182 },
+    runRate: [3.75, 4.05],
+    speedMix: { slow: 0.125, steady: 0.225, medium: 0.3, fast: 0.25, express: 0.1 },
     extraWicket: 0,
-    fielders: 1,
-    guideFrom: 0.25,
-    markerMs: Infinity,
+    fielders: 2,
+    guideFrom: 0.5, // line guide shows from halfway down the pitch
+    markerMs: 600, // landing marker shows for a moment, then fades
     speedText: "Medium",
-    risk: 0.4,
+    risk: 0.6,
     timingRing: true,
   },
   hard: {

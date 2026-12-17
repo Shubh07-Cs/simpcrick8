@@ -285,7 +285,6 @@ const PitchView = forwardRef(function PitchView(
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // main loop
@@ -301,7 +300,7 @@ const PitchView = forwardRef(function PitchView(
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(r.width * dpr);
       canvas.height = Math.round(r.height * dpr);
-      const crop = r.width > r.height ? 90 : 0;
+      const crop = r.width > r.height ? 30 : 0; // wide screens: trim a little sky (not the stadium scenery) so the pitch is bigger
       const scale = r.height / (H - crop);
       view = { w: r.width, h: r.height, dpr, scale, lw: r.width / scale, crop };
     };
@@ -571,8 +570,9 @@ function draw(g, view, s, p) {
   };
 
   if (ballPos && ballPos.u < 1.12) drawBallNow();
+  // batter stands at the crease, a step in front of the stumps, so the stumps (nearer the camera) are drawn over him
+  drawBatter(g, cx, s, t, p.batter, bat, kit, { scale: 1.18, offsetX: 46, footY: 730 });
   drawNearStumps(g, cx, s, t);
-  drawBatter(g, cx, s, t, p.batter, bat, kit, { scale: 1.24, offsetX: 48, footY: 766 });
   if (d) drawReadAids(g, cx, s, t, p.difficulty);
   if (d && p.timingRing) drawTimingRing(g, cx, s, t, p.difficulty);
   if (ballPos && ballPos.u >= 1.12) drawBallNow();

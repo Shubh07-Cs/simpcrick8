@@ -275,7 +275,7 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
       setResult({
         won: true,
         title: `YOU SCORED ${s.runs}`,
-        sub: `${s.runs}/${s.wkts} off ${s.balls} balls. Send this code to a friend: they get the exact same balls and must beat ${s.runs}.`,
+        sub: `${s.runs}/${s.wkts} off ${plural(s.balls, "ball")}. Send this code to a friend: they get the exact same balls and must beat ${s.runs}.`,
         stats: s,
         code: encodeChallenge({ ...config.challenge, runs: s.runs, wkts: s.wkts }),
       });
@@ -308,7 +308,7 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
         setResult({
           won: best && prevEndless > 0,
           title: `SCORE ${s.runs}`,
-          sub: best && prevEndless > 0 ? `New high score! (old best ${prevEndless})` : `High score: ${Math.max(prevEndless, s.runs)} · ${s.balls} balls faced`,
+          sub: best && prevEndless > 0 ? `New high score! (old best ${prevEndless})` : `High score: ${Math.max(prevEndless, s.runs)} · ${plural(s.balls, "ball")} faced`,
           stats: s,
           newBest: best && prevEndless > 0,
           award,
@@ -355,7 +355,7 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
           ? `Both scored ${a}`
           : a > b
             ? `${p1} defended ${a} by ${a - b} run${a - b === 1 ? "" : "s"}`
-            : `${p2} chased ${a + 1} with ${config.balls - allSides[1].balls} balls left`,
+            : `${p2} chased ${a + 1} with ${plural(config.balls - allSides[1].balls, "ball")} left`,
         stats: allSides[1].runs > allSides[0].runs ? allSides[1] : allSides[0],
         duel: [a, b],
         party: { a, b, aW: allSides[0].wkts, bW: allSides[1].wkts },
@@ -510,7 +510,7 @@ export default function MatchScreen({ config, onExit, onRestart, onContinue }) {
             <div className="card target">
               <Icon name="flag" size={18} className="amber" />
               <span>
-                {race ? "Race" : config.mode === "chSet" ? "Set your score" : "Setting a target"} · {ballsLeft} balls left · {maxW - side.wkts} wkts
+                {race ? "Race" : config.mode === "chSet" ? "Set your score" : "Setting a target"} · {plural(ballsLeft, "ball")} left · {plural(maxW - side.wkts, "wkt")}
               </span>
             </div>
           </div>
@@ -711,6 +711,8 @@ const CONTROLS_HINT =
   IS_TOUCH
     ? "Tap side = direction · Swipe ↑ or LOFT = six shot · Swipe ↓ = defend"
     : "← ↑ → (or A W D) = direction · Shift or L = loft · ↓ = defend · Space = pause";
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function targetText(need, ballsLeft, status) {
   if (need === 0) return "Target reached!";
